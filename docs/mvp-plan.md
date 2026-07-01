@@ -87,6 +87,19 @@
 - FastAPI 路由和 worker 入口放在 interfaces 层。
 - SQLAlchemy、SQLite、httpx 等技术实现放在 infrastructure 层。
 
+## 技术与依赖管理约束
+
+第一版技术决策见 [技术决策](technical-decisions.md)。
+
+实现时应保持：
+
+- 使用 uv 管理 Python、虚拟环境和依赖。
+- 使用 `.python-version` 固定项目 Python 版本。
+- 使用 `pyproject.toml` 定义直接依赖和工具配置。
+- 使用 `uv.lock` 锁定完整依赖树。
+- 本地命令默认通过 `uv run ...` 执行，避免依赖全局 Python 环境。
+- 代码变更完成后运行 `uv run pre-commit run --all-files`。
+
 ## 可接受的第一版基础设施
 
 第一版可以选择轻量方案：

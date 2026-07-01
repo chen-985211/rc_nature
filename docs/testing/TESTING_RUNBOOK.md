@@ -26,11 +26,11 @@
 
 pre-commit 是本项目代码修改后的统一验证入口。`.pre-commit-config.yaml` 至少包含：
 
-- `ruff check .`
-- `ruff format --check .`
-- `mypy src`
-- `lint-imports`
-- `pytest`
+- `uv run ruff check .`
+- `uv run ruff format --check .`
+- `uv run mypy src`
+- `uv run lint-imports`
+- `uv run pytest`
 
 MVP 阶段项目规模较小，pre-commit 默认运行全部 pytest 测试。后续如果测试套件变慢，可以把 pre-commit 中的测试调整为 unit tests，同时让 CI 运行完整测试，但必须在本文档中说明分层原因。
 

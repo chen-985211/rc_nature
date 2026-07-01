@@ -70,7 +70,7 @@ plan 必须遵守 [架构文档](architecture.md) 中的 DDD 与 Clean Architect
 - 按 plan 分步骤修改。
 - 保持改动聚焦，不做无关重构。
 - 每个行为变化都必须有对应测试。
-- 同步更新 README、架构文档、MVP 文档或 AI 使用说明中受影响的部分。
+- 同步更新 README、架构文档、MVP 文档或 `docs/ai-usage/` 中受影响的部分。
 - 完成后先运行相关测试，再运行 `uv run pre-commit run --all-files` 做最终验证；如果无法运行，必须说明原因和剩余风险。
 
 ## TDD 要求

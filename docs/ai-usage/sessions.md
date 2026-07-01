@@ -1,0 +1,96 @@
+# AI 协作过程
+
+本文档按阶段记录 AI 在项目中的参与过程。
+
+## 2026-07-01：作业说明解析
+
+AI 读取并解析了 `AI Coding 作业_11280.pdf`，确认该文件是一份 API 通知系统设计与实现作业说明。
+
+AI 提取出的核心要求：
+
+- 通过 GitHub 仓库提交，仓库名为 `rc_{your_nickname}`。
+- 仓库需要包含 README 或设计文档、MVP 代码实现、AI 使用说明。
+- 作业重点关注工程判断、系统边界、可靠性处理、AI 输出取舍能力。
+
+## 2026-07-01：项目文档初始化
+
+AI 根据作业说明初始化了项目文档：
+
+- `README.md`
+- `AGENTS.md`
+- `docs/assignment-requirements.md`
+- `docs/mvp-plan.md`
+- `docs/evolution-plan.md`
+- `docs/ai-usage/README.md`
+
+开发者确认仓库名和当前文件夹名一致，均为 `rc_nature`。
+
+## 2026-07-01：架构与开发流程约束
+
+开发者要求项目采用 DDD 与 Clean Architecture 混合架构。AI 据此补充了：
+
+- 架构目标。
+- 分层职责。
+- 依赖方向。
+- 建议目录结构。
+- 领域模型候选。
+- 状态流转和请求生命周期。
+
+开发者还要求 AI 开发过程必须遵守：
+
+- 先等开发者提出需求。
+- AI 先给出 spec。
+- 开发者确认 spec 后，AI 再给 plan。
+- 最后根据 plan 生成代码。
+
+AI 将该流程写入 `docs/development-process.md` 和 `AGENTS.md`。
+
+## 2026-07-01：TDD 与质量门
+
+开发者要求开发过程严格遵守 TDD。AI 补充了完整测试规范：
+
+- `docs/testing/TESTING_STRATEGY.md`
+- `docs/testing/TESTING_MATRIX.md`
+- `docs/testing/TESTING_LAYOUT.md`
+- `docs/testing/TESTING_REQUIREMENTS.md`
+- `docs/testing/TESTING_RUNBOOK.md`
+
+随后开发者要求测试纳入 pre-commit，并要求 AI 每次改完代码运行 pre-commit 验证。AI 将该要求写入 `AGENTS.md`、开发流程文档和测试运行手册。
+
+## 2026-07-01：项目骨架搭建
+
+AI 按照 TDD 搭建 Python 项目骨架：
+
+1. 先编写 import smoke test。
+2. 运行测试，确认因 `notification_service` 包不存在而失败。
+3. 创建最小包结构。
+4. 重新运行测试，确认通过。
+
+项目骨架包括：
+
+- `pyproject.toml`
+- `.python-version`
+- `.pre-commit-config.yaml`
+- `uv.lock`
+- `src/notification_service/`
+- `tests/unit/test_package_import.py`
+
+开发者补充要求使用 uv 管理 Python 和依赖，并进行版本锁定。AI 将项目切换为 uv 工作流，并通过 `uv.lock` 锁定完整依赖树。
+
+验证结果：
+
+- `uv run pytest` 通过。
+- `uv run pre-commit run --all-files` 通过。
+
+## 2026-07-01：AI 使用说明目录化
+
+开发者提出将单文件 `docs/ai-usage.md` 调整为目录结构。AI 将其拆分为：
+
+- `docs/ai-usage/README.md`
+- `docs/ai-usage/sessions.md`
+- `docs/ai-usage/decisions.md`
+
+拆分原因：
+
+- 总览、过程记录和决策记录职责不同。
+- 后续实现阶段会持续追加 AI 协作记录，目录结构更容易维护。

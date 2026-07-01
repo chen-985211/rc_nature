@@ -19,7 +19,7 @@ AI Coding 作业：API 通知系统设计与实现。
 - [MVP 计划](docs/mvp-plan.md)：第一版系统边界、可靠性策略和演进方向。
 - [演进方案](docs/evolution-plan.md)：从 MVP 到队列化、多 worker、供应商治理和高可用的路线图。
 - [测试策略与 TDD](docs/testing/TESTING_STRATEGY.md)：规定严格 TDD、测试层级和 AI 测试要求。
-- [AI 使用说明](docs/ai-usage.md)：最终提交时需要补充的 AI 协作记录。
+- [AI 使用说明](docs/ai-usage/)：最终提交时需要补充的 AI 协作记录。
 - [AGENTS.md](AGENTS.md)：给 AI 编码助手的项目工作指南。
 
 ## 交付物要求
@@ -80,4 +80,4 @@ uv run pre-commit install
 1. 为 `POST /notifications` 编写 spec。
 2. 按 TDD 实现接收通知请求的 HTTP API。
 3. 增加持久化、异步投递、重试和失败归档。
-4. 持续更新 `docs/ai-usage.md`。
+4. 持续更新 `docs/ai-usage/`。

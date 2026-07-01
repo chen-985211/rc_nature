@@ -20,6 +20,8 @@
 
 技术形态：
 
+- uv 管理 Python、虚拟环境和依赖。
+- `uv.lock` 锁定完整依赖树。
 - FastAPI 提供内部 HTTP API。
 - SQLite 持久化通知任务。
 - 进程内 worker 定时扫描待投递任务。

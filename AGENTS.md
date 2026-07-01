@@ -12,7 +12,7 @@
 6. 然后读 [docs/mvp-plan.md](docs/mvp-plan.md)，理解当前建议的 MVP 边界和取舍。
 7. 如涉及架构扩展，再读 [docs/evolution-plan.md](docs/evolution-plan.md)，遵循分阶段演进路线。
 8. 涉及代码行为时，阅读 [docs/testing/TESTING_STRATEGY.md](docs/testing/TESTING_STRATEGY.md)，并按测试矩阵和运行手册执行 TDD。
-9. 修改完成后更新 [docs/ai-usage.md](docs/ai-usage.md)，记录 AI 参与了什么、没有采纳什么、哪些决策由人类确认。
+9. 修改完成后更新 [docs/ai-usage/](docs/ai-usage/)，记录 AI 参与了什么、没有采纳什么、哪些决策由人类确认。
 
 ## 项目目标
 

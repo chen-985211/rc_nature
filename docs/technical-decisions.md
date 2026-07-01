@@ -43,11 +43,11 @@ pre-commit 默认通过 `uv run` 使用锁定环境执行。
 
 当前质量门至少包含：
 
-- `ruff check .`
-- `ruff format --check .`
-- `mypy src`
-- `lint-imports`
-- `pytest`
+- `uv run ruff check .`
+- `uv run ruff format --check .`
+- `uv run mypy src`
+- `uv run lint-imports`
+- `uv run pytest`
 
 AI 每次修改代码后必须运行：
 
