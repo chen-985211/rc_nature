@@ -1,21 +1,38 @@
+import asyncio
 import os
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 
 from notification_service.application.dto import SubmitNotificationCommand
-from notification_service.application.ports import IdGenerator, NotificationTaskRepository
+from notification_service.application.ports import (
+    Clock,
+    DeliveryAttemptRepository,
+    IdGenerator,
+    NotificationDispatcher,
+    NotificationTaskRepository,
+)
+from notification_service.application.retry_policy import RetryPolicy
 from notification_service.application.use_cases import (
+    DeliverNotificationTaskUseCase,
     GetNotificationStatusUseCase,
     SubmitNotificationUseCase,
 )
+from notification_service.application.worker import NotificationDeliveryWorker
+from notification_service.infrastructure.clock import SystemClock
 from notification_service.infrastructure.database import (
     create_engine_from_url,
     create_session_factory,
     init_database,
 )
+from notification_service.infrastructure.dispatchers import HttpNotificationDispatcher
 from notification_service.infrastructure.id_generator import SequentialIdGenerator
-from notification_service.infrastructure.repositories import SqlAlchemyNotificationTaskRepository
+from notification_service.infrastructure.repositories import (
+    SqlAlchemyDeliveryAttemptRepository,
+    SqlAlchemyNotificationTaskRepository,
+)
 from notification_service.interfaces.schemas import (
     NotificationStatusResponse,
     SubmitNotificationRequest,
@@ -28,12 +45,38 @@ def create_app(
     internal_api_token: str | None = None,
     database_url: str | None = None,
     repository: NotificationTaskRepository | None = None,
+    delivery_attempt_repository: DeliveryAttemptRepository | None = None,
+    dispatcher: NotificationDispatcher | None = None,
     id_generator: IdGenerator | None = None,
+    worker_enabled: bool | None = None,
+    worker_interval_seconds: float | None = None,
+    worker_batch_size: int | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="rc_nature Notification Service")
     expected_token = internal_api_token or os.getenv("INTERNAL_API_TOKEN")
-    task_repository = repository or create_sqlalchemy_repository(database_url)
+    sql_task_repository, sql_attempt_repository = create_sqlalchemy_repositories(database_url)
+    task_repository = repository or sql_task_repository
+    attempt_repository = delivery_attempt_repository or sql_attempt_repository
     task_id_generator = id_generator or SequentialIdGenerator()
+    clock = SystemClock()
+    delivery_worker = create_delivery_worker(
+        task_repository=task_repository,
+        attempt_repository=attempt_repository,
+        dispatcher=dispatcher or HttpNotificationDispatcher(),
+        clock=clock,
+        enabled=resolve_worker_enabled(worker_enabled),
+        batch_size=resolve_worker_batch_size(worker_batch_size),
+    )
+    app = FastAPI(
+        title="rc_nature Notification Service",
+        lifespan=(
+            create_worker_lifespan(
+                delivery_worker,
+                interval_seconds=resolve_worker_interval_seconds(worker_interval_seconds),
+            )
+            if delivery_worker is not None
+            else None
+        ),
+    )
 
     def require_internal_token(
         x_internal_token: Annotated[str | None, Header(alias="X-Internal-Token")] = None,
@@ -95,10 +138,21 @@ def create_app(
 
 
 def create_sqlalchemy_repository(database_url: str | None) -> SqlAlchemyNotificationTaskRepository:
+    task_repository, _ = create_sqlalchemy_repositories(database_url)
+    return task_repository
+
+
+def create_sqlalchemy_repositories(
+    database_url: str | None,
+) -> tuple[SqlAlchemyNotificationTaskRepository, SqlAlchemyDeliveryAttemptRepository]:
     resolved_database_url = resolve_database_url(database_url)
     engine = create_engine_from_url(resolved_database_url)
     init_database(engine)
-    return SqlAlchemyNotificationTaskRepository(create_session_factory(engine))
+    session_factory = create_session_factory(engine)
+    return (
+        SqlAlchemyNotificationTaskRepository(session_factory),
+        SqlAlchemyDeliveryAttemptRepository(session_factory),
+    )
 
 
 def resolve_database_url(database_url: str | None) -> str:
@@ -110,3 +164,80 @@ def resolve_database_url(database_url: str | None) -> str:
         return env_database_url
 
     return "sqlite:///./notification_service.db"
+
+
+def resolve_worker_enabled(worker_enabled: bool | None) -> bool:
+    if worker_enabled is not None:
+        return worker_enabled
+
+    value = os.getenv("DELIVERY_WORKER_ENABLED", "false").strip().lower()
+    return value in {"1", "true", "yes", "on"}
+
+
+def resolve_worker_interval_seconds(worker_interval_seconds: float | None) -> float:
+    if worker_interval_seconds is not None:
+        return worker_interval_seconds
+
+    return float(os.getenv("DELIVERY_WORKER_INTERVAL_SECONDS", "2"))
+
+
+def resolve_worker_batch_size(worker_batch_size: int | None) -> int:
+    if worker_batch_size is not None:
+        return worker_batch_size
+
+    return int(os.getenv("DELIVERY_WORKER_BATCH_SIZE", "10"))
+
+
+def create_delivery_worker(
+    *,
+    task_repository: NotificationTaskRepository,
+    attempt_repository: DeliveryAttemptRepository,
+    dispatcher: NotificationDispatcher,
+    clock: Clock,
+    enabled: bool,
+    batch_size: int,
+) -> NotificationDeliveryWorker | None:
+    if not enabled:
+        return None
+
+    deliver_use_case = DeliverNotificationTaskUseCase(
+        task_repository=task_repository,
+        attempt_repository=attempt_repository,
+        dispatcher=dispatcher,
+        retry_policy=RetryPolicy(),
+        clock=clock,
+    )
+    return NotificationDeliveryWorker(
+        task_repository=task_repository,
+        deliver_use_case=deliver_use_case,
+        clock=clock,
+        batch_size=batch_size,
+    )
+
+
+def create_worker_lifespan(
+    worker: NotificationDeliveryWorker,
+    *,
+    interval_seconds: float,
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(run_delivery_worker(worker, interval_seconds=interval_seconds))
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    return lifespan
+
+
+async def run_delivery_worker(
+    worker: NotificationDeliveryWorker,
+    *,
+    interval_seconds: float,
+) -> None:
+    while True:
+        await asyncio.to_thread(worker.tick)
+        await asyncio.sleep(interval_seconds)

@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
@@ -50,3 +50,62 @@ class NotificationTask:
             max_attempts=max_attempts,
             idempotency_key=idempotency_key,
         )
+
+    def is_deliverable(self) -> bool:
+        return self.status in {TaskStatus.PENDING, TaskStatus.RETRYING}
+
+    def mark_delivering(self) -> "NotificationTask":
+        return replace(self, status=TaskStatus.DELIVERING)
+
+    def mark_succeeded(self) -> "NotificationTask":
+        return replace(
+            self,
+            status=TaskStatus.SUCCEEDED,
+            attempt_count=self.attempt_count + 1,
+            last_error=None,
+            next_attempt_at=None,
+        )
+
+    def mark_failed(self, *, error_message: str) -> "NotificationTask":
+        return replace(
+            self,
+            status=TaskStatus.FAILED,
+            attempt_count=self.attempt_count + 1,
+            last_error=error_message,
+            next_attempt_at=None,
+        )
+
+    def mark_retrying(
+        self,
+        *,
+        error_message: str,
+        next_attempt_at: datetime,
+    ) -> "NotificationTask":
+        return replace(
+            self,
+            status=TaskStatus.RETRYING,
+            attempt_count=self.attempt_count + 1,
+            last_error=error_message,
+            next_attempt_at=next_attempt_at,
+        )
+
+    def mark_dead_letter(self, *, error_message: str) -> "NotificationTask":
+        return replace(
+            self,
+            status=TaskStatus.DEAD_LETTER,
+            attempt_count=self.attempt_count + 1,
+            last_error=error_message,
+            next_attempt_at=None,
+        )
+
+
+@dataclass(frozen=True)
+class DeliveryAttempt:
+    id: str
+    task_id: str
+    attempt_no: int
+    started_at: datetime
+    finished_at: datetime | None
+    status_code: int | None
+    success: bool
+    error_message: str | None

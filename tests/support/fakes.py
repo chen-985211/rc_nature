@@ -1,4 +1,13 @@
-from notification_service.domain.models import NotificationTask
+from collections.abc import Iterable
+from datetime import datetime
+
+from notification_service.application.dto import DispatchResult
+from notification_service.domain.models import (
+    DeliveryAttempt,
+    NotificationTask,
+    TargetRequest,
+    TaskStatus,
+)
 
 
 class FakeNotificationTaskRepository:
@@ -22,6 +31,49 @@ class FakeNotificationTaskRepository:
 
     def list_all(self) -> list[NotificationTask]:
         return list(self._tasks_by_id.values())
+
+    def list_due_for_delivery(self, *, limit: int, now: datetime) -> list[NotificationTask]:
+        due_tasks = [
+            task
+            for task in self._tasks_by_id.values()
+            if task.status == TaskStatus.PENDING
+            or (
+                task.status == TaskStatus.RETRYING
+                and (task.next_attempt_at is None or task.next_attempt_at <= now)
+            )
+        ]
+        return due_tasks[:limit]
+
+
+class FakeDeliveryAttemptRepository:
+    def __init__(self) -> None:
+        self._attempts_by_task_id: dict[str, list[DeliveryAttempt]] = {}
+
+    def save(self, attempt: DeliveryAttempt) -> None:
+        self._attempts_by_task_id.setdefault(attempt.task_id, []).append(attempt)
+
+    def list_by_task_id(self, task_id: str) -> list[DeliveryAttempt]:
+        return self._attempts_by_task_id.get(task_id, [])
+
+
+class FakeNotificationDispatcher:
+    def __init__(self, results: Iterable[DispatchResult]) -> None:
+        self._results = list(results)
+        self.requests: list[TargetRequest] = []
+
+    def dispatch(self, request: TargetRequest) -> DispatchResult:
+        self.requests.append(request)
+        return self._results.pop(0)
+
+
+class FakeClock:
+    def __init__(self, values: Iterable[datetime]) -> None:
+        self._values = list(values)
+
+    def now(self) -> datetime:
+        if len(self._values) == 1:
+            return self._values[0]
+        return self._values.pop(0)
 
 
 class FakeIdGenerator:

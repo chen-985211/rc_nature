@@ -134,8 +134,8 @@ AI 按 TDD 执行：
 
 - 该阶段暂未实现 SQLite 持久化，后续 Phase 3 已补齐。
 - 尚未实现状态查询 API。
-- 尚未实现 worker。
-- 尚未实现外部 HTTP 投递、重试和 dead letter。
+- 该阶段暂未实现 worker，后续 Phase 4+5 已补齐。
+- 该阶段暂未实现外部 HTTP 投递、重试和 dead letter，后续 Phase 4+5 已补齐。
 
 开发者随后明确：测试不需要遵循 Clean Architecture 的分层组织，但需要遵循 DDD，按业务领域划分 unit 和 integration 测试。AI 据此将测试目录调整为：
 
@@ -196,6 +196,46 @@ AI 按 TDD 执行：
 
 本阶段保留的限制：
 
-- 尚未实现 worker。
-- 尚未实现外部 HTTP 投递。
-- 尚未实现重试、dead letter 和投递尝试记录写入。
+- 该阶段暂未实现 worker，后续 Phase 4+5 已补齐。
+- 该阶段暂未实现外部 HTTP 投递，后续 Phase 4+5 已补齐。
+- 该阶段暂未实现重试、dead letter 和投递尝试记录写入，后续 Phase 4+5 已补齐。
+
+## 2026-07-01：Phase 4+5 自动投递与重试闭环
+
+开发者提出后续开发范围可以更大。AI 建议将 Phase 4 外部 HTTP 投递与 Phase 5 进程内 worker 合并，目标是一次性完成通知投递闭环 MVP。
+
+AI 先给出 spec：
+
+- 增加外部 HTTP dispatcher port 和 `httpx` adapter。
+- 增加单任务投递 use case。
+- 增加成功、可重试失败、不可重试失败判定。
+- 增加 retry policy 和 `next_attempt_at`。
+- 增加 `delivery_attempts` 记录写入。
+- 增加到期任务扫描能力。
+- 增加可选进程内 worker。
+
+开发者确认后，AI 给出 plan，并按 TDD 执行：
+
+1. 编写投递 use case、retry policy、worker tick 和 SQLite repository 的失败测试。
+2. 运行测试，确认失败原因是 `DispatchResult`、`DeliveryAttempt` 等生产代码尚不存在。
+3. 增加 `DeliveryAttempt`、任务投递状态变化行为和 application ports。
+4. 增加 `RetryPolicy` 与 `DeliverNotificationTaskUseCase`。
+5. 扩展 SQLAlchemy repository，支持到期任务查询和投递尝试记录。
+6. 增加 `HttpNotificationDispatcher`、`SystemClock` 和 `NotificationDeliveryWorker`。
+7. 在 FastAPI 中增加可选后台 worker 生命周期，默认关闭。
+8. 运行测试和 pre-commit 质量门。
+
+本阶段实现内容：
+
+- 提交任务后可由 worker 扫描并投递。
+- HTTP 2xx 标记为 `succeeded`。
+- 网络错误、timeout、HTTP 429、HTTP 5xx 进入 `retrying` 或达到最大次数后进入 `dead_letter`。
+- 大多数 HTTP 4xx 标记为 `failed`。
+- 每次投递写入 `delivery_attempts`。
+- worker 支持 `DELIVERY_WORKER_ENABLED`、`DELIVERY_WORKER_INTERVAL_SECONDS`、`DELIVERY_WORKER_BATCH_SIZE`。
+
+本阶段关键取舍：
+
+- MVP 使用固定退避：1m、5m、15m、1h。
+- jitter 暂不实现，后续多 worker 或高并发重试阶段再加入。
+- 不引入 Kafka、Celery、RabbitMQ 或分布式锁。

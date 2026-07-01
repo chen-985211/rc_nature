@@ -6,8 +6,8 @@
 
 - 仓库名：`rc_nature`。
 - 当前分支：`main`。
-- 当前阶段：已完成提交通知任务 API、任务状态查询 API 和 SQLite 持久化。
-- 当前限制：尚未实现 worker、外部 HTTP 投递、重试和失败归档。
+- 当前阶段：已完成提交通知任务 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定和可选进程内 worker。
+- 当前限制：尚未实现分布式 worker 锁、队列化调度、管理后台、手动重试 API 和复杂供应商治理。
 - 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
 - 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
 
@@ -143,7 +143,7 @@
 - 查询存在任务时返回 `task_id`、`status`、`attempt_count`、`max_attempts`、`last_error`、`next_attempt_at`。
 - 查询不存在任务时返回 `404 Not Found`。
 - 查询操作不改变任务状态。
-- 当前 `last_error` 和 `next_attempt_at` 为 `null`，后续投递和重试阶段写入真实值。
+- `last_error` 和 `next_attempt_at` 会在投递失败和重试阶段写入真实值。
 - 按 DDD 业务域补充 `notification` 下的 unit 和 integration 测试。
 
 对应文件：
@@ -175,6 +175,35 @@
 - [SQLAlchemy repository](../src/notification_service/infrastructure/repositories.py)
 - [repository integration tests](../tests/integration/notification/test_sqlalchemy_notification_repository.py)
 
+### 11. Phase 4+5：外部投递、重试和进程内 worker
+
+已完成自动投递 MVP 闭环：
+
+- 增加 `DeliveryAttempt` 领域记录。
+- 增加任务状态变化行为：delivering、succeeded、retrying、failed、dead_letter。
+- 增加 `DispatchResult`、`DeliverNotificationTaskResult`、`NotificationDispatcher`、`DeliveryAttemptRepository` 和 `Clock` ports。
+- 增加 `RetryPolicy`，支持 HTTP 2xx 成功、429/5xx/网络错误可重试、大多数 4xx 不重试。
+- 增加 `DeliverNotificationTaskUseCase`，完成单任务投递、attempt 记录和状态更新。
+- 增加 `SqlAlchemyDeliveryAttemptRepository`，写入并查询 `delivery_attempts`。
+- 增加 `HttpNotificationDispatcher`，使用 `httpx` 执行外部 HTTP(S) 请求。
+- 增加 `NotificationDeliveryWorker.tick()`，扫描到期任务并批量投递。
+- FastAPI 支持通过 `DELIVERY_WORKER_ENABLED=true` 可选启动后台 worker。
+
+对应文件：
+
+- [domain models](../src/notification_service/domain/models.py)
+- [application DTOs](../src/notification_service/application/dto.py)
+- [application ports](../src/notification_service/application/ports.py)
+- [retry policy](../src/notification_service/application/retry_policy.py)
+- [delivery worker](../src/notification_service/application/worker.py)
+- [application use cases](../src/notification_service/application/use_cases.py)
+- [HTTP dispatcher](../src/notification_service/infrastructure/dispatchers.py)
+- [system clock](../src/notification_service/infrastructure/clock.py)
+- [repositories](../src/notification_service/infrastructure/repositories.py)
+- [delivery unit tests](../tests/unit/notification/test_deliver_notification_task.py)
+- [HTTP dispatcher unit tests](../tests/unit/notification/test_http_notification_dispatcher.py)
+- [worker unit tests](../tests/unit/notification/test_notification_delivery_worker.py)
+
 ## 已完成提交
 
 - `16203cc docs: initialize project guidelines`
@@ -183,6 +212,7 @@
 - `0e3317d docs: add project progress tracker`
 - `a26cb96 feat: add notification submission api`
 - `d4fbf08 feat: add notification status api`
+- `2d33e6a feat: add sqlite persistence`
 
 ## 下一阶段目标
 
@@ -214,7 +244,7 @@
 
 - 已完成。
 - 默认 repository 已在 Phase 3 切换为 SQLite。
-- `last_error` 和 `next_attempt_at` 目前为 `null`。
+- `last_error` 和 `next_attempt_at` 会在投递失败和重试阶段更新。
 
 ### Phase 3：持久化实现
 
@@ -236,8 +266,14 @@
 
 - 实现 httpx 投递 adapter。
 - 实现成功、可重试失败、不可重试失败判定。
-- 实现指数退避、jitter、dead_letter。
+- 实现固定退避和 dead_letter。
 - 补充 fake dispatcher、MockTransport 或本地服务测试。
+
+状态：
+
+- 已完成。
+- 当前使用固定退避：1m、5m、15m、1h。
+- jitter 作为后续多 worker 或高并发重试阶段演进项。
 
 ### Phase 5：进程内 worker
 
@@ -247,6 +283,11 @@
 - 扫描待投递和到期重试任务。
 - 每 2 秒扫描一次，每批最多 10 条。
 
+状态：
+
+- 已完成。
+- 默认关闭，可通过 `DELIVERY_WORKER_ENABLED=true` 启动。
+
 ### Phase 6：文档收尾
 
 目标：
@@ -255,6 +296,18 @@
 - 更新架构文档中的实际实现细节。
 - 更新 AI 使用说明。
 - 检查作业要求是否全部覆盖。
+
+状态：
+
+- 下一阶段。
+
+### Phase 7：生产化增强
+
+目标：
+
+- 增加日志、metrics 和失败排障信息。
+- 增加手动重试 API 和 dead letter 查询 API。
+- 评估 Alembic、PostgreSQL、队列化 worker 和多 worker 并发控制。
 
 ## 暂不做事项
 

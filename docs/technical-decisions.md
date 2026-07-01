@@ -77,7 +77,8 @@ uv run pre-commit run --all-files
 - 不可重试失败：大多数 HTTP 4xx。
 - 最大尝试次数：5。
 - 单次外部请求超时：5 秒。
-- 退避间隔：1m、5m、15m、1h，并加入 jitter。
+- 退避间隔：1m、5m、15m、1h。
+- jitter：MVP 暂不实现，后续进入多 worker 或高并发重试阶段再加入。
 - 任务状态：pending、delivering、retrying、succeeded、failed、dead_letter。
 - 持久化表：`notification_tasks`、`delivery_attempts`。
 - 内部鉴权：`X-Internal-Token`，从环境变量读取。

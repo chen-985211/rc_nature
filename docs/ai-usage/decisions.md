@@ -17,6 +17,7 @@
 | Phase 1 先使用 in-memory repository | 已采纳 | 先完成 API 与 use case 的垂直切片，SQLite 持久化放到后续阶段，避免一次性实现过多。 |
 | 测试目录按 DDD 业务领域组织 | 已采纳 | 测试关注业务能力保护，不需要复刻 Clean Architecture 分层；unit 和 integration 都按业务域划分。 |
 | MVP 使用 SQLAlchemy metadata 管理表 | 已采纳 | 表结构少且处于 MVP 阶段，`create_all` 足够；Alembic 放到生产化演进。 |
+| Phase 4+5 合并开发投递闭环 | 已采纳 | 已具备提交 API、状态查询和持久化后，可以一次性补齐投递、重试和 worker tick，形成完整 MVP 闭环。 |
 
 ## 暂不采纳或后置的建议
 
@@ -30,6 +31,7 @@
 | 声称恰好一次投递 | 不采纳 | 外部供应商不一定支持幂等或事务确认，承诺恰好一次不真实。 |
 | 第一版强制 Docker 和 CI | 暂不采纳 | 先保证本地运行、测试和质量门完整；CI 后续可补。 |
 | Phase 3 引入 Alembic | 暂不采纳 | 当前只需验证 SQLite 持久化闭环，迁移体系后置到生产化阶段。 |
+| MVP retry jitter | 暂不采纳 | 当前使用固定退避保证测试确定性；jitter 放到多 worker 或高并发重试阶段。 |
 
 ## 开发者确认的关键决策
 
@@ -49,6 +51,8 @@
 - `GET /notifications/{task_id}` 第一版先查询 in-memory 任务状态；Phase 3 后查询 SQLite 持久化任务，`last_error` 和 `next_attempt_at` 先保留为可空字段。
 - Phase 3 起默认 repository 切换为 SQLite + SQLAlchemy。
 - 数据库表通过 SQLAlchemy `Base.metadata.create_all(engine)` 初始化。
+- Phase 4+5 后支持 `httpx` 外部投递、可重试失败判定、投递 attempt 记录和可选进程内 worker。
+- 自动 worker 默认关闭，通过 `DELIVERY_WORKER_ENABLED=true` 开启。
 
 ## 后续需要继续记录的内容
 

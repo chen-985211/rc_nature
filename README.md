@@ -8,9 +8,9 @@ AI Coding 作业：API 通知系统设计与实现。
 
 ## 当前状态
 
-项目已完成需求整理、文档初始化、Python 项目骨架搭建、通知任务提交 API、任务状态查询 API，以及 SQLite 持久化。
+项目已完成需求整理、文档初始化、Python 项目骨架搭建、通知任务提交 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定和可选进程内 worker。
 
-当前尚未实现 worker、外部 HTTP 投递和重试。
+当前尚未实现分布式 worker 锁、队列化调度、管理后台和复杂供应商治理。
 
 ## 文档导航
 
@@ -93,6 +93,16 @@ DATABASE_URL=sqlite:///./local_notification_service.db \
 uv run uvicorn notification_service.main:app --reload
 ```
 
+启动自动投递 worker：
+
+```sh
+INTERNAL_API_TOKEN=dev-token \
+DELIVERY_WORKER_ENABLED=true \
+DELIVERY_WORKER_INTERVAL_SECONDS=2 \
+DELIVERY_WORKER_BATCH_SIZE=10 \
+uv run uvicorn notification_service.main:app --reload
+```
+
 提交一个通知任务：
 
 ```sh
@@ -134,8 +144,8 @@ curl http://127.0.0.1:8000/notifications/task_1 \
 ```json
 {
   "task_id": "task_1",
-  "status": "pending",
-  "attempt_count": 0,
+  "status": "succeeded",
+  "attempt_count": 1,
   "max_attempts": 5,
   "last_error": null,
   "next_attempt_at": null
@@ -144,7 +154,7 @@ curl http://127.0.0.1:8000/notifications/task_1 \
 
 ## 下一步建议
 
-1. 为外部 HTTP 投递与重试编写 spec。
-2. 按 TDD 实现 httpx 投递 adapter、失败判定和 retry policy。
-3. 增加进程内 worker 和失败归档。
+1. 为手动重试和 dead letter 查询 API 编写 spec。
+2. 增加更完整的日志、metrics 和投递排障信息。
+3. 评估是否需要 Alembic、PostgreSQL 或队列化 worker。
 4. 持续更新 `docs/ai-usage/`。

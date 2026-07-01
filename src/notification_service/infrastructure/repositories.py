@@ -2,10 +2,19 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from notification_service.domain.models import NotificationTask, TargetRequest, TaskStatus
-from notification_service.infrastructure.orm_models import NotificationTaskRecord
+from notification_service.domain.models import (
+    DeliveryAttempt,
+    NotificationTask,
+    TargetRequest,
+    TaskStatus,
+)
+from notification_service.infrastructure.orm_models import (
+    DeliveryAttemptRecord,
+    NotificationTaskRecord,
+)
 
 
 class InMemoryNotificationTaskRepository:
@@ -26,6 +35,18 @@ class InMemoryNotificationTaskRepository:
         if task_id is None:
             return None
         return self.get(task_id)
+
+    def list_due_for_delivery(self, *, limit: int, now: datetime) -> list[NotificationTask]:
+        due_tasks = [
+            task
+            for task in self._tasks_by_id.values()
+            if task.status == TaskStatus.PENDING
+            or (
+                task.status == TaskStatus.RETRYING
+                and (task.next_attempt_at is None or task.next_attempt_at <= now)
+            )
+        ]
+        return due_tasks[:limit]
 
     def list_all(self) -> list[NotificationTask]:
         return list(self._tasks_by_id.values())
@@ -54,14 +75,36 @@ class SqlAlchemyNotificationTaskRepository:
 
     def find_by_idempotency_key(self, idempotency_key: str) -> NotificationTask | None:
         with self._session_factory() as session:
-            record = (
-                session.query(NotificationTaskRecord)
-                .filter(NotificationTaskRecord.idempotency_key == idempotency_key)
-                .one_or_none()
+            record = session.scalar(
+                select(NotificationTaskRecord).where(
+                    NotificationTaskRecord.idempotency_key == idempotency_key
+                )
             )
             if record is None:
                 return None
             return self._to_domain(record)
+
+    def list_due_for_delivery(self, *, limit: int, now: datetime) -> list[NotificationTask]:
+        with self._session_factory() as session:
+            statement = (
+                select(NotificationTaskRecord)
+                .where(
+                    or_(
+                        NotificationTaskRecord.status == TaskStatus.PENDING.value,
+                        and_(
+                            NotificationTaskRecord.status == TaskStatus.RETRYING.value,
+                            or_(
+                                NotificationTaskRecord.next_attempt_at.is_(None),
+                                NotificationTaskRecord.next_attempt_at <= now,
+                            ),
+                        ),
+                    )
+                )
+                .order_by(NotificationTaskRecord.created_at)
+                .limit(limit)
+            )
+            records = session.scalars(statement).all()
+            return [self._to_domain(record) for record in records]
 
     def _to_record(
         self,
@@ -120,4 +163,47 @@ class SqlAlchemyNotificationTaskRepository:
             idempotency_key=record.idempotency_key,
             last_error=record.last_error,
             next_attempt_at=record.next_attempt_at,
+        )
+
+
+class SqlAlchemyDeliveryAttemptRepository:
+    def __init__(self, session_factory: Callable[[], Session]) -> None:
+        self._session_factory = session_factory
+
+    def save(self, attempt: DeliveryAttempt) -> None:
+        with self._session_factory() as session:
+            session.merge(self._to_record(attempt))
+            session.commit()
+
+    def list_by_task_id(self, task_id: str) -> list[DeliveryAttempt]:
+        with self._session_factory() as session:
+            statement = (
+                select(DeliveryAttemptRecord)
+                .where(DeliveryAttemptRecord.task_id == task_id)
+                .order_by(DeliveryAttemptRecord.attempt_no)
+            )
+            return [self._to_domain(record) for record in session.scalars(statement).all()]
+
+    def _to_record(self, attempt: DeliveryAttempt) -> DeliveryAttemptRecord:
+        return DeliveryAttemptRecord(
+            id=attempt.id,
+            task_id=attempt.task_id,
+            attempt_no=attempt.attempt_no,
+            started_at=attempt.started_at,
+            finished_at=attempt.finished_at,
+            status_code=attempt.status_code,
+            success=attempt.success,
+            error_message=attempt.error_message,
+        )
+
+    def _to_domain(self, record: DeliveryAttemptRecord) -> DeliveryAttempt:
+        return DeliveryAttempt(
+            id=record.id,
+            task_id=record.task_id,
+            attempt_no=record.attempt_no,
+            started_at=record.started_at,
+            finished_at=record.finished_at,
+            status_code=record.status_code,
+            success=record.success,
+            error_message=record.error_message,
         )

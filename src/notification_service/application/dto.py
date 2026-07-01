@@ -28,3 +28,18 @@ class GetNotificationStatusResult:
     max_attempts: int
     last_error: str | None
     next_attempt_at: datetime | None
+
+
+@dataclass(frozen=True)
+class DispatchResult:
+    status_code: int | None = None
+    error_message: str | None = None
+
+
+@dataclass(frozen=True)
+class DeliverNotificationTaskResult:
+    task_id: str
+    status: TaskStatus
+    attempt_count: int
+    last_error: str | None
+    next_attempt_at: datetime | None

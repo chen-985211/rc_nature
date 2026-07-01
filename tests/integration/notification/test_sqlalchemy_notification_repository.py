@@ -1,13 +1,21 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from notification_service.domain.models import NotificationTask, TargetRequest, TaskStatus
+from notification_service.domain.models import (
+    DeliveryAttempt,
+    NotificationTask,
+    TargetRequest,
+    TaskStatus,
+)
 from notification_service.infrastructure.database import (
     create_engine_from_url,
     create_session_factory,
     init_database,
 )
-from notification_service.infrastructure.repositories import SqlAlchemyNotificationTaskRepository
+from notification_service.infrastructure.repositories import (
+    SqlAlchemyDeliveryAttemptRepository,
+    SqlAlchemyNotificationTaskRepository,
+)
 
 
 def test_should_save_and_get_notification_task(tmp_path: Path) -> None:
@@ -62,22 +70,99 @@ def test_should_preserve_notification_task_details(tmp_path: Path) -> None:
     assert saved_task.next_attempt_at == next_attempt_at
 
 
+def test_should_list_tasks_due_for_delivery(tmp_path: Path) -> None:
+    repository = create_repository(tmp_path)
+    now = datetime(2026, 7, 1, 12, 0, 0)
+    pending_task = create_task(task_id="pending_task", idempotency_key="pending")
+    due_retrying_task = create_task(
+        task_id="due_retrying_task", idempotency_key="due"
+    ).mark_retrying(
+        error_message="HTTP 503",
+        next_attempt_at=now - timedelta(seconds=1),
+    )
+    future_retrying_task = create_task(
+        task_id="future_retrying_task",
+        idempotency_key="future",
+    ).mark_retrying(
+        error_message="HTTP 503",
+        next_attempt_at=now + timedelta(minutes=1),
+    )
+    succeeded_task = create_task(
+        task_id="succeeded_task",
+        idempotency_key="succeeded",
+    ).mark_succeeded()
+    repository.save(pending_task)
+    repository.save(due_retrying_task)
+    repository.save(future_retrying_task)
+    repository.save(succeeded_task)
+
+    due_tasks = repository.list_due_for_delivery(limit=10, now=now)
+
+    assert [task.id for task in due_tasks] == ["pending_task", "due_retrying_task"]
+
+
+def test_should_limit_due_delivery_tasks(tmp_path: Path) -> None:
+    repository = create_repository(tmp_path)
+    now = datetime(2026, 7, 1, 12, 0, 0)
+    repository.save(create_task(task_id="task_1", idempotency_key="task_1"))
+    repository.save(create_task(task_id="task_2", idempotency_key="task_2"))
+
+    due_tasks = repository.list_due_for_delivery(limit=1, now=now)
+
+    assert [task.id for task in due_tasks] == ["task_1"]
+
+
+def test_should_save_and_list_delivery_attempts(tmp_path: Path) -> None:
+    _, attempt_repository = create_repositories(tmp_path)
+    started_at = datetime(2026, 7, 1, 12, 0, 0)
+    finished_at = datetime(2026, 7, 1, 12, 0, 1)
+    attempt = DeliveryAttempt(
+        id="task_123_attempt_1",
+        task_id="task_123",
+        attempt_no=1,
+        started_at=started_at,
+        finished_at=finished_at,
+        status_code=503,
+        success=False,
+        error_message="HTTP 503",
+    )
+
+    attempt_repository.save(attempt)
+
+    saved_attempts = attempt_repository.list_by_task_id("task_123")
+    assert saved_attempts == [attempt]
+
+
 def create_repository(tmp_path: Path) -> SqlAlchemyNotificationTaskRepository:
+    repository, _ = create_repositories(tmp_path)
+    return repository
+
+
+def create_repositories(
+    tmp_path: Path,
+) -> tuple[SqlAlchemyNotificationTaskRepository, SqlAlchemyDeliveryAttemptRepository]:
     database_url = f"sqlite:///{tmp_path / 'notification_service.db'}"
     engine = create_engine_from_url(database_url)
     init_database(engine)
     session_factory = create_session_factory(engine)
-    return SqlAlchemyNotificationTaskRepository(session_factory)
+    return (
+        SqlAlchemyNotificationTaskRepository(session_factory),
+        SqlAlchemyDeliveryAttemptRepository(session_factory),
+    )
 
 
-def create_task() -> NotificationTask:
+def create_task(
+    *,
+    task_id: str = "task_123",
+    idempotency_key: str = "signup_evt_123",
+) -> NotificationTask:
     return NotificationTask.create(
-        task_id="task_123",
+        task_id=task_id,
         target_request=TargetRequest(
             url="https://vendor.example.com/callback",
             method="POST",
             headers={"Content-Type": "application/json"},
             body={"event_id": "evt_123"},
         ),
-        idempotency_key="signup_evt_123",
+        idempotency_key=idempotency_key,
     )

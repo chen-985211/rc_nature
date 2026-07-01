@@ -62,7 +62,6 @@ flowchart LR
 - `NotificationTask`：通知任务聚合根，维护状态、目标请求、重试信息和投递结果。
 - `DeliveryAttempt`：一次投递尝试，记录开始时间、结束时间、结果、错误原因。
 - `TargetRequest`：目标 HTTP 请求，包含 URL、method、headers、body。
-- `RetryPolicy`：重试策略，例如最大次数、退避算法、是否可重试。
 - `TaskStatus`：任务状态枚举，例如 pending、delivering、retrying、succeeded、failed、dead_letter。
 
 核心规则：
@@ -73,6 +72,7 @@ flowchart LR
 - 可恢复失败会根据重试策略进入 retrying 并设置 `next_attempt_at`。
 - 不可恢复失败或超过最大次数后进入 failed 或 dead_letter。
 - 领域层不直接发送 HTTP 请求，只判断投递结果应该如何影响任务状态。
+- 当前实现中，任务状态变化行为放在 `NotificationTask`，重试判定由 application 层的 `RetryPolicy` 编排。
 
 ### Application Layer
 
@@ -81,8 +81,8 @@ flowchart LR
 主要 use case：
 
 - `SubmitNotificationUseCase`：接收内部系统提交的通知请求，创建并保存任务，返回 task id。
-- `DispatchDueNotificationsUseCase`：查找待投递任务，锁定任务并触发投递。
-- `DeliverNotificationUseCase`：执行单个任务投递流程，记录结果并更新状态。
+- `NotificationDeliveryWorker`：查找到期任务并逐个触发投递。
+- `DeliverNotificationTaskUseCase`：执行单个任务投递流程，记录结果并更新状态。
 - `GetNotificationStatusUseCase`：根据 task id 查询任务状态。
 - `RetryFailedNotificationUseCase`：后续可选，用于人工重新投递 dead letter 任务。
 
@@ -90,8 +90,7 @@ flowchart LR
 
 - `NotificationTaskRepository`：保存和查询通知任务。
 - `DeliveryAttemptRepository`：保存投递尝试记录，MVP 可合并在任务仓储中。
-- `HttpDispatcher`：发送外部 HTTP 请求。
-- `UnitOfWork`：管理事务边界。
+- `NotificationDispatcher`：发送外部 HTTP 请求。
 - `Clock`：提供当前时间，便于测试重试时间。
 - `IdGenerator`：生成任务 ID。
 
@@ -103,11 +102,11 @@ flowchart LR
 
 - `POST /notifications`：提交通知任务。
 - `GET /notifications/{task_id}`：查询任务状态。
-- `POST /notifications/{task_id}/retry`：可选，人工重新投递失败任务。
+- `POST /notifications/{task_id}/retry`：后续可选，人工重新投递失败任务。
 
 Worker 入口：
 
-- 进程内定时 worker 周期性调用 `DispatchDueNotificationsUseCase`。
+- 进程内定时 worker 周期性调用 `NotificationDeliveryWorker.tick()`。
 - 后续替换为队列消费者时，只替换 worker adapter，不改变领域层和核心 use case。
 
 ### Infrastructure Layer
@@ -118,7 +117,7 @@ Worker 入口：
 
 - SQLite 保存任务和投递尝试。
 - SQLAlchemy 实现 repository。
-- httpx 实现 `HttpDispatcher`。
+- httpx 实现 `NotificationDispatcher`，当前 adapter 为 `HttpNotificationDispatcher`。
 - 系统时间实现 `Clock`。
 - UUID 实现 `IdGenerator`。
 
@@ -147,18 +146,18 @@ src/
       ports.py
       use_cases.py
       dto.py
+      retry_policy.py
+      worker.py
     interfaces/
       __init__.py
       api.py
       schemas.py
-      worker.py
     infrastructure/
       __init__.py
       database.py
       orm_models.py
       repositories.py
-      http_dispatcher.py
-      unit_of_work.py
+      dispatchers.py
       clock.py
     main.py
 tests/
@@ -170,7 +169,7 @@ tests/
 
 - `domain`：纯业务规则，可以被单元测试直接覆盖。
 - `application`：用例编排和端口定义，不导入 FastAPI、SQLAlchemy、httpx。
-- `interfaces`：FastAPI 路由、请求响应 schema、worker 入口。
+- `interfaces`：FastAPI 路由、请求响应 schema、后台 worker 生命周期装配。
 - `infrastructure`：数据库、ORM、外部 HTTP、事务等技术实现。
 - `main.py`：组装依赖并启动服务。
 
@@ -192,11 +191,12 @@ tests/
 
 建议行为：
 
-- `mark_delivering(now)`。
-- `mark_succeeded(now)`。
-- `mark_failed(result, now, retry_policy)`。
-- `move_to_dead_letter(reason, now)`。
-- `can_dispatch(now)`。
+- `mark_delivering()`。
+- `mark_succeeded()`。
+- `mark_failed(error_message)`。
+- `mark_retrying(error_message, next_attempt_at)`。
+- `mark_dead_letter(error_message)`。
+- `is_deliverable()`。
 
 ### DeliveryAttempt
 
@@ -219,7 +219,7 @@ tests/
 - 网络连接错误和超时可重试。
 - 大多数 4xx 不重试。
 - 使用指数退避，例如 1 分钟、5 分钟、15 分钟、1 小时。
-- 加入 jitter，避免批量任务同时重试。
+- MVP 使用固定退避，后续多 worker 或高并发阶段再加入 jitter。
 
 ## 状态流转
 
@@ -231,8 +231,7 @@ stateDiagram-v2
   delivering --> succeeded
   delivering --> retrying
   delivering --> failed
-  failed --> dead_letter
-  dead_letter --> retrying
+  delivering --> dead_letter
 ```
 
 状态说明：
@@ -242,9 +241,7 @@ stateDiagram-v2
 - `retrying`：投递失败，等待下一次重试。
 - `succeeded`：投递成功，终态。
 - `failed`：投递失败且暂不再自动重试。
-- `dead_letter`：需要人工关注或人工补偿的失败任务。
-
-第一版可以简化为 pending、retrying、succeeded、failed 四种状态。文档保留更完整状态，是为了指导后续演进。
+- `dead_letter`：可重试失败达到最大尝试次数，需要人工关注或人工补偿。
 
 ## 请求生命周期
 
@@ -255,7 +252,7 @@ sequenceDiagram
   participant App as "SubmitNotificationUseCase"
   participant Repo as "NotificationTaskRepository"
   participant Worker as "Worker"
-  participant Dispatcher as "HttpDispatcher"
+  participant Dispatcher as "NotificationDispatcher"
   participant Vendor as "外部供应商 API"
 
   Client->>API: "POST /notifications"
