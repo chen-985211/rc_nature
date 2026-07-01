@@ -43,10 +43,26 @@ class InMemoryNotificationTaskRepository:
             if task.status == TaskStatus.PENDING
             or (
                 task.status == TaskStatus.RETRYING
-                and (task.next_attempt_at is None or task.next_attempt_at <= now)
+                and task.next_attempt_at is not None
+                and task.next_attempt_at <= now
+            )
+            or (
+                task.status == TaskStatus.DELIVERING
+                and task.delivery_lock_expires_at is not None
+                and task.delivery_lock_expires_at <= now
             )
         ]
         return due_tasks[:limit]
+
+    def list_dead_letter(self, *, limit: int) -> list[NotificationTask]:
+        dead_letter_tasks = [
+            task for task in self._tasks_by_id.values() if task.status == TaskStatus.DEAD_LETTER
+        ]
+        return sorted(
+            dead_letter_tasks,
+            key=lambda task: (task.updated_at or datetime.min, task.id),
+            reverse=True,
+        )[:limit]
 
     def list_all(self) -> list[NotificationTask]:
         return list(self._tasks_by_id.values())
@@ -103,6 +119,20 @@ class SqlAlchemyNotificationTaskRepository:
                     )
                 )
                 .order_by(NotificationTaskRecord.created_at)
+                .limit(limit)
+            )
+            records = session.scalars(statement).all()
+            return [self._to_domain(record) for record in records]
+
+    def list_dead_letter(self, *, limit: int) -> list[NotificationTask]:
+        with self._session_factory() as session:
+            statement = (
+                select(NotificationTaskRecord)
+                .where(NotificationTaskRecord.status == TaskStatus.DEAD_LETTER.value)
+                .order_by(
+                    NotificationTaskRecord.updated_at.desc(),
+                    NotificationTaskRecord.id.desc(),
+                )
                 .limit(limit)
             )
             records = session.scalars(statement).all()
@@ -168,6 +198,7 @@ class SqlAlchemyNotificationTaskRepository:
             last_error=record.last_error,
             next_attempt_at=record.next_attempt_at,
             delivery_lock_expires_at=record.delivery_lock_expires_at,
+            updated_at=record.updated_at,
         )
 
 

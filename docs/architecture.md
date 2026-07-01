@@ -84,7 +84,9 @@ flowchart LR
 - `NotificationDeliveryWorker`：查找到期任务并逐个触发投递。
 - `DeliverNotificationTaskUseCase`：执行单个任务投递流程，记录结果并更新状态。
 - `GetNotificationStatusUseCase`：根据 task id 查询任务状态。
-- `RetryFailedNotificationUseCase`：后续可选，用于人工重新投递 dead letter 任务。
+- `GetDeliveryAttemptsUseCase`：根据 task id 查询投递尝试明细。
+- `ListDeadLetterTasksUseCase`：查询近期 dead letter 任务，支持 limit。
+- `ManualRetryNotificationUseCase`：对 `failed` 或 `dead_letter` 任务发起人工重试。
 
 应用层 port：
 
@@ -102,7 +104,9 @@ flowchart LR
 
 - `POST /notifications`：提交通知任务。
 - `GET /notifications/{task_id}`：查询任务状态。
-- `POST /notifications/{task_id}/retry`：后续可选，人工重新投递失败任务。
+- `GET /notifications/{task_id}/attempts`：查询投递尝试明细。
+- `GET /notifications/dead-letter`：查询 dead letter 任务。
+- `POST /notifications/{task_id}/retry`：人工重新投递失败任务。
 
 Worker 入口：
 
@@ -233,6 +237,8 @@ stateDiagram-v2
   delivering --> retrying
   delivering --> failed
   delivering --> dead_letter
+  failed --> retrying
+  dead_letter --> retrying
 ```
 
 状态说明：
@@ -243,6 +249,7 @@ stateDiagram-v2
 - `succeeded`：投递成功，终态。
 - `failed`：投递失败且暂不再自动重试。
 - `dead_letter`：可重试失败达到最大尝试次数，需要人工关注或人工补偿。
+- `failed` 和 `dead_letter` 可通过人工重试 API 回到 `retrying`，等待 worker 再次投递。人工重试保留历史 `attempt_count` 和原始 `last_error`，因此总尝试次数可以超过 `max_attempts`。
 
 ## 请求生命周期
 
@@ -278,6 +285,7 @@ sequenceDiagram
 - 提交任务：创建任务和保存任务在一个事务内完成。
 - 领取任务：worker 查询 due task 后，由 use case 将任务标记为 `delivering` 并设置投递租约。
 - 投递结果落库：当前实现分别保存 attempt 和最终 task 状态；如果中途崩溃，过期的 `delivering` 任务会重新进入扫描。
+- 人工重试：只允许 `failed` 或 `dead_letter` 任务回到 `retrying`，并保留历史 attempt 记录。
 
 理想生产化事务边界：
 
@@ -314,7 +322,7 @@ sequenceDiagram
 - 引入队列：增加 queue adapter，worker 入口改为消费者，use case 不变。
 - 多 worker：加强 repository 锁和任务领取策略，领域模型基本不变。
 - 供应商治理：在 domain 中增加 Provider、ProviderPolicy 等概念，在 infrastructure 中增加签名和限流 adapter。
-- 可观测性：在 application 或 infrastructure 边界增加日志、metrics、tracing，不侵入领域规则。
+- 可观测性：当前已在 application 边界记录结构化日志；后续可继续增加 metrics 和 tracing，不侵入领域规则。
 
 ## 第一版不采用的复杂设计
 

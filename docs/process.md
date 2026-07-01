@@ -6,8 +6,8 @@
 
 - 仓库名：`rc_nature`。
 - 当前分支：`main`。
-- 当前阶段：已完成提交通知任务 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定、stale delivering 恢复、可选进程内 worker 和交付文档收尾。
-- 当前限制：尚未实现分布式 worker 锁、队列化调度、管理后台、手动重试 API 和复杂供应商治理。
+- 当前阶段：已完成提交通知任务 API、任务状态查询 API、投递尝试查询 API、dead letter 查询 API、手动重试 API、SQLite 持久化、外部 HTTP 投递、重试判定、stale delivering 恢复、结构化日志、GitHub Actions CI、可选进程内 worker 和交付文档收尾。Phase 7 当前实现已完成，待开发者审阅后提交。
+- 当前限制：尚未实现分布式 worker 锁、队列化调度、管理后台、完整 metrics/tracing 和复杂供应商治理。
 - 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
 - 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
 
@@ -113,7 +113,7 @@
 
 - [AI 使用说明总览](ai-usage/README.md)
 - [AI 协作过程](ai-usage/sessions.md)
-- [AI 建议与关键决策](ai-usage/decisions.md)
+- [开发者工程决策与取舍](ai-usage/decisions.md)
 
 ### 8. Phase 1：提交通知任务 API
 
@@ -223,6 +223,26 @@
 - [AI 协作过程](ai-usage/sessions.md)
 - [项目进度与规划](process.md)
 
+### 13. Phase 7：可观测性与人工补偿增强
+
+已完成代码实现，待开发者审阅后提交：
+
+- 增加 `GET /notifications/{task_id}/attempts`，用于查询单个任务的投递尝试明细。
+- 增加 `GET /notifications/dead-letter`，用于查询近期 dead letter 任务。
+- 增加 `POST /notifications/{task_id}/retry`，用于对 `failed` 或 `dead_letter` 任务发起人工重试。
+- 增加关键路径结构化日志，覆盖任务提交、投递结果、人工重试和 worker tick 异常。
+- 增加 GitHub Actions CI，执行 uv 依赖同步和 pre-commit 质量门。
+- 新增 API 示例文档，方便本地演示和审阅。
+
+对应文件：
+
+- [API schemas](../src/notification_service/interfaces/schemas.py)
+- [FastAPI adapter](../src/notification_service/interfaces/api.py)
+- [application use cases](../src/notification_service/application/use_cases.py)
+- [repositories](../src/notification_service/infrastructure/repositories.py)
+- [GitHub Actions CI](../.github/workflows/ci.yml)
+- [API 示例](api-examples.md)
+
 ## 已完成提交
 
 - `16203cc docs: initialize project guidelines`
@@ -233,6 +253,8 @@
 - `d4fbf08 feat: add notification status api`
 - `2d33e6a feat: add sqlite persistence`
 - `828897e feat: add delivery worker`
+- `d831930 docs: add delivery checklist`
+- `126de70 fix: recover stale delivery tasks`
 
 ## 下一阶段目标
 
@@ -325,9 +347,15 @@ MVP 核心闭环已完成，下一阶段建议进入生产化增强。历史阶�
 
 目标：
 
-- 增加日志、metrics 和失败排障信息。
-- 增加手动重试 API 和 dead letter 查询 API。
+- 增加结构化日志和失败排障信息。
+- 增加投递尝试查询 API、手动重试 API 和 dead letter 查询 API。
+- 增加 GitHub Actions CI 和 API 示例文档。
 - 评估 Alembic、PostgreSQL、队列化 worker 和多 worker 并发控制。
+
+状态：
+
+- 当前实现已完成，待开发者审阅后提交。
+- metrics、tracing、Alembic、PostgreSQL、队列化 worker 和多 worker 并发控制继续作为后续生产化演进项。
 
 ## 暂不做事项
 
@@ -339,7 +367,6 @@ MVP 核心闭环已完成，下一阶段建议进入生产化增强。历史阶�
 - 复杂供应商配置平台。
 - 多区域灾备。
 - Docker 强制要求。
-- CI 强制要求。
 - 恰好一次投递承诺。
 
 ## 每阶段完成标准

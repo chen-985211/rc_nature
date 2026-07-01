@@ -37,7 +37,11 @@ class FakeNotificationTaskRepository:
             task
             for task in self._tasks_by_id.values()
             if task.status == TaskStatus.PENDING
-            or (task.status == TaskStatus.RETRYING and task.next_attempt_at <= now)
+            or (
+                task.status == TaskStatus.RETRYING
+                and task.next_attempt_at is not None
+                and task.next_attempt_at <= now
+            )
             or (
                 task.status == TaskStatus.DELIVERING
                 and task.delivery_lock_expires_at is not None
@@ -45,6 +49,16 @@ class FakeNotificationTaskRepository:
             )
         ]
         return due_tasks[:limit]
+
+    def list_dead_letter(self, *, limit: int) -> list[NotificationTask]:
+        dead_letter_tasks = [
+            task for task in self._tasks_by_id.values() if task.status == TaskStatus.DEAD_LETTER
+        ]
+        return sorted(
+            dead_letter_tasks,
+            key=lambda task: (task.updated_at or datetime.min, task.id),
+            reverse=True,
+        )[:limit]
 
 
 class FakeDeliveryAttemptRepository:

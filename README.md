@@ -14,7 +14,7 @@ AI Coding 作业：API 通知系统设计与实现。
 
 ## 当前状态
 
-项目已完成需求整理、文档初始化、Python 项目骨架搭建、通知任务提交 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定和可选进程内 worker。
+项目已完成需求整理、文档初始化、Python 项目骨架搭建、通知任务提交 API、任务状态查询 API、投递尝试查询 API、dead letter 查询 API、手动重试 API、SQLite 持久化、外部 HTTP 投递、重试判定、结构化日志、GitHub Actions CI 和可选进程内 worker。
 
 当前尚未实现分布式 worker 锁、队列化调度、管理后台和复杂供应商治理。
 
@@ -35,7 +35,8 @@ AI Coding 作业：API 通知系统设计与实现。
 4. 可选 worker 周期性扫描 `pending` 或到期 `retrying` 任务。
 5. 投递 use case 调用 `httpx` adapter 发送外部 HTTP 请求。
 6. 系统记录 `delivery_attempts`，并更新任务状态、尝试次数、最近错误和下次重试时间。
-7. 业务系统可通过 `GET /notifications/{task_id}` 查询当前状态。
+7. 业务系统可通过 `GET /notifications/{task_id}` 查询当前状态，通过 `GET /notifications/{task_id}/attempts` 排查投递明细。
+8. 运维或开发者可通过 `GET /notifications/dead-letter` 查看失败归档任务，并通过 `POST /notifications/{task_id}/retry` 对失败任务发起人工补偿。
 
 ## MVP 能力
 
@@ -49,6 +50,11 @@ AI Coding 作业：API 通知系统设计与实现。
 - 固定退避：1 分钟、5 分钟、15 分钟、1 小时。
 - 失败归档：可重试失败达到最大尝试次数后进入 `dead_letter`。
 - 投递租约恢复：`delivering` 任务锁超时后会重新进入扫描，避免 worker 崩溃后永久卡住。
+- 投递尝试查询：可通过 API 查看某个任务的每次投递结果、状态码和错误信息。
+- dead letter 查询：可通过 API 查询近期失败归档任务。
+- 手动重试：对 `failed` 或 `dead_letter` 任务可发起人工重试，让任务重新进入投递队列，并保留原始失败原因。
+- 结构化日志：关键提交、投递、人工重试和 worker 异常事件带有稳定事件名。
+- GitHub Actions CI：在远端执行依赖同步和 pre-commit 质量门。
 - 可选进程内 worker：默认关闭，可通过环境变量开启。
 
 ## 可靠性语义
@@ -71,7 +77,8 @@ AI Coding 作业：API 通知系统设计与实现。
 - 投递前持久化，降低请求丢失风险。
 - 异步投递，不让业务系统等待供应商响应。
 - 对可恢复失败做有限重试。
-- 记录状态和投递尝试，任务状态可通过 API 查询，投递尝试当前通过数据库或 repository 查询。
+- 记录状态和投递尝试，任务状态和投递尝试均可通过 API 查询。
+- 查询 dead letter 任务并对失败任务执行手动重试。
 
 当前 MVP 暂不解决：
 
@@ -81,7 +88,7 @@ AI Coding 作业：API 通知系统设计与实现。
 - 不做管理后台。
 - 不做分布式 worker 锁和多 worker 并发控制。
 - 不引入 Kafka、RabbitMQ、Celery 等队列基础设施。
-- 不强制 Docker 和 CI。
+- 不强制 Docker。
 
 这些取舍让第一版保持可运行、可测试、可解释，同时保留后续演进空间。
 
@@ -93,10 +100,11 @@ AI Coding 作业：API 通知系统设计与实现。
 - [项目进度与规划](docs/process.md)：记录已完成任务、当前状态和后续开发计划。
 - [技术决策](docs/technical-decisions.md)：记录技术栈、依赖管理、质量工具和 MVP 默认值。
 - [架构文档](docs/architecture.md)：DDD 与 Clean Architecture 混合架构、分层职责和目录结构。
+- [API 示例](docs/api-examples.md)：记录本地启动、提交、查询、dead letter 和手动重试的 curl 示例。
 - [MVP 计划](docs/mvp-plan.md)：第一版系统边界、可靠性策略和演进方向。
 - [演进方案](docs/evolution-plan.md)：从 MVP 到队列化、多 worker、供应商治理和高可用的路线图。
 - [测试策略与 TDD](docs/testing/TESTING_STRATEGY.md)：规定严格 TDD、测试层级和 AI 测试要求。
-- [AI 使用说明](docs/ai-usage/)：AI 协作记录、建议采纳情况和关键决策说明。
+- [AI 使用说明](docs/ai-usage/)：AI 协作记录、开发者工程决策和关键取舍说明。
 - [AGENTS.md](AGENTS.md)：给 AI 编码助手的项目工作指南。
 
 ## 交付物要求
@@ -105,7 +113,7 @@ AI Coding 作业：API 通知系统设计与实现。
 
 1. README 或设计文档：说明问题理解、整体架构、核心设计、关键工程决策与取舍。
 2. 最小可行代码实现，也就是 MVP。
-3. AI 使用说明：说明 AI 在哪些地方提供帮助、哪些建议没有采纳、哪些关键决策由开发者自己做出以及原因。
+3. AI 使用说明：说明 AI 在哪些地方参与协作、哪些关键决策由开发者做出以及原因。
 
 ## 技术栈
 
@@ -232,6 +240,48 @@ curl http://127.0.0.1:8000/notifications/task_1 \
 
 如果 worker 未开启，刚提交的任务通常保持 `pending`。开启 worker 后，任务会随投递结果变为 `succeeded`、`retrying`、`failed` 或 `dead_letter`。
 
+查询投递尝试：
+
+```sh
+curl http://127.0.0.1:8000/notifications/task_1/attempts \
+  -H 'X-Internal-Token: dev-token'
+```
+
+成功响应：
+
+```json
+{
+  "task_id": "task_1",
+  "attempts": [
+    {
+      "attempt_id": "task_1_attempt_1",
+      "attempt_no": 1,
+      "started_at": "2026-07-01T12:00:00",
+      "finished_at": "2026-07-01T12:00:01",
+      "status_code": 500,
+      "success": false,
+      "error_message": "HTTP 500"
+    }
+  ]
+}
+```
+
+查询 dead letter 任务：
+
+```sh
+curl 'http://127.0.0.1:8000/notifications/dead-letter?limit=50' \
+  -H 'X-Internal-Token: dev-token'
+```
+
+手动重试失败任务：
+
+```sh
+curl -X POST http://127.0.0.1:8000/notifications/task_1/retry \
+  -H 'X-Internal-Token: dev-token'
+```
+
+成功时返回 `202 Accepted`。`max_attempts` 表示自动投递上限；人工重试是显式补偿动作，因此历史 `attempt_count` 会保留，后续总尝试次数可能超过 `max_attempts`。
+
 ## 测试与质量门
 
 ```sh
@@ -243,18 +293,18 @@ uv run pre-commit run --all-files
 
 ## 演进方向
 
-当流量、供应商数量或可靠性要求提升时，建议按以下顺序演进：
+当流量、供应商数量或可靠性要求提升时，可以按以下顺序演进：
 
-1. 增加日志、metrics、投递延迟统计和失败排障信息。
-2. 增加手动重试 API、dead letter 查询 API 和人工补偿流程。
-3. 将 SQLite 替换为 PostgreSQL 或 MySQL，并引入 Alembic migration。
-4. 引入队列，例如 Redis Queue、RabbitMQ、SQS 或 Kafka。
-5. 支持多 worker、分布式锁、乐观并发控制和 per-provider rate limit。
-6. 增加供应商配置、签名、限流、熔断和管理后台。
+1. 在现有结构化日志基础上增加 metrics、tracing、投递延迟统计和告警。
+2. 将 SQLite 替换为 PostgreSQL 或 MySQL，并引入 Alembic migration。
+3. 引入队列，例如 Redis Queue、RabbitMQ、SQS 或 Kafka。
+4. 支持多 worker、分布式锁、乐观并发控制和 per-provider rate limit。
+5. 增加供应商配置、签名、限流、熔断和管理后台。
 
-## 下一步建议
+## 后续规划
 
-1. 为手动重试和 dead letter 查询 API 编写 spec。
-2. 增加更完整的日志、metrics 和投递排障信息。
-3. 评估是否需要 Alembic、PostgreSQL 或队列化 worker。
-4. 持续更新 `docs/ai-usage/`。
+1. 生产化部署前补充 Alembic migration 和 PostgreSQL 配置。
+2. 多 worker 或高并发阶段引入队列、行锁或乐观并发控制。
+3. 接入 Prometheus/OpenTelemetry，完善 metrics、tracing 和告警。
+4. 根据真实运营需求增加管理后台和供应商配置治理。
+5. 持续更新 `docs/process.md` 和 `docs/ai-usage/`。

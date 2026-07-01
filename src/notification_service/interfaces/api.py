@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 
 from notification_service.application.dto import SubmitNotificationCommand
 from notification_service.application.ports import (
@@ -18,7 +18,11 @@ from notification_service.application.ports import (
 from notification_service.application.retry_policy import RetryPolicy
 from notification_service.application.use_cases import (
     DeliverNotificationTaskUseCase,
+    GetDeliveryAttemptsUseCase,
     GetNotificationStatusUseCase,
+    ListDeadLetterTasksUseCase,
+    ManualRetryNotificationUseCase,
+    NotificationCannotBeRetriedError,
     SubmitNotificationUseCase,
 )
 from notification_service.application.worker import NotificationDeliveryWorker
@@ -35,6 +39,11 @@ from notification_service.infrastructure.repositories import (
     SqlAlchemyNotificationTaskRepository,
 )
 from notification_service.interfaces.schemas import (
+    DeadLetterTaskResponse,
+    DeadLetterTasksResponse,
+    DeliveryAttemptResponse,
+    DeliveryAttemptsResponse,
+    ManualRetryNotificationResponse,
     NotificationStatusResponse,
     SubmitNotificationRequest,
     SubmitNotificationResponse,
@@ -114,6 +123,33 @@ def create_app(
         return SubmitNotificationResponse(task_id=result.task_id, status=result.status.value)
 
     @app.get(
+        "/notifications/dead-letter",
+        response_model=DeadLetterTasksResponse,
+        status_code=status.HTTP_200_OK,
+        dependencies=[Depends(require_internal_token)],
+    )
+    def list_dead_letter_tasks(
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ) -> DeadLetterTasksResponse:
+        use_case = ListDeadLetterTasksUseCase(repository=task_repository)
+        result = use_case.execute(limit=limit)
+        return DeadLetterTasksResponse(
+            items=[
+                DeadLetterTaskResponse(
+                    task_id=item.task_id,
+                    status=item.status.value,
+                    url=item.url,
+                    method=item.method,
+                    attempt_count=item.attempt_count,
+                    max_attempts=item.max_attempts,
+                    last_error=item.last_error,
+                    updated_at=item.updated_at,
+                )
+                for item in result.items
+            ]
+        )
+
+    @app.get(
         "/notifications/{task_id}",
         response_model=NotificationStatusResponse,
         status_code=status.HTTP_200_OK,
@@ -134,6 +170,68 @@ def create_app(
             attempt_count=result.attempt_count,
             max_attempts=result.max_attempts,
             last_error=result.last_error,
+            next_attempt_at=result.next_attempt_at,
+        )
+
+    @app.get(
+        "/notifications/{task_id}/attempts",
+        response_model=DeliveryAttemptsResponse,
+        status_code=status.HTTP_200_OK,
+        dependencies=[Depends(require_internal_token)],
+    )
+    def get_delivery_attempts(task_id: str) -> DeliveryAttemptsResponse:
+        use_case = GetDeliveryAttemptsUseCase(
+            task_repository=task_repository,
+            attempt_repository=attempt_repository,
+        )
+        result = use_case.execute(task_id)
+        if result is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Notification task not found",
+            )
+
+        return DeliveryAttemptsResponse(
+            task_id=result.task_id,
+            attempts=[
+                DeliveryAttemptResponse(
+                    attempt_id=attempt.attempt_id,
+                    attempt_no=attempt.attempt_no,
+                    started_at=attempt.started_at,
+                    finished_at=attempt.finished_at,
+                    status_code=attempt.status_code,
+                    success=attempt.success,
+                    error_message=attempt.error_message,
+                )
+                for attempt in result.attempts
+            ],
+        )
+
+    @app.post(
+        "/notifications/{task_id}/retry",
+        response_model=ManualRetryNotificationResponse,
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[Depends(require_internal_token)],
+    )
+    def request_manual_retry(task_id: str) -> ManualRetryNotificationResponse:
+        use_case = ManualRetryNotificationUseCase(repository=task_repository, clock=clock)
+        try:
+            result = use_case.execute(task_id)
+        except NotificationCannotBeRetriedError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Notification task cannot be retried from its current status",
+            ) from exc
+
+        if result is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Notification task not found",
+            )
+
+        return ManualRetryNotificationResponse(
+            task_id=result.task_id,
+            status=result.status.value,
             next_attempt_at=result.next_attempt_at,
         )
 
@@ -247,5 +345,8 @@ async def run_delivery_worker(
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.exception("Delivery worker tick failed")
+            logger.exception(
+                "notification.worker.tick_failed",
+                extra={"event": "notification.worker.tick_failed"},
+            )
         await asyncio.sleep(interval_seconds)

@@ -38,3 +38,39 @@ class NotificationStatusResponse(BaseModel):
     max_attempts: int
     last_error: str | None
     next_attempt_at: datetime | None
+
+
+class DeliveryAttemptResponse(BaseModel):
+    attempt_id: str
+    attempt_no: int
+    started_at: datetime
+    finished_at: datetime | None
+    status_code: int | None
+    success: bool
+    error_message: str | None
+
+
+class DeliveryAttemptsResponse(BaseModel):
+    task_id: str
+    attempts: list[DeliveryAttemptResponse]
+
+
+class DeadLetterTaskResponse(BaseModel):
+    task_id: str
+    status: str
+    url: str
+    method: str
+    attempt_count: int
+    max_attempts: int
+    last_error: str | None
+    updated_at: datetime | None
+
+
+class DeadLetterTasksResponse(BaseModel):
+    items: list[DeadLetterTaskResponse]
+
+
+class ManualRetryNotificationResponse(BaseModel):
+    task_id: str
+    status: str
+    next_attempt_at: datetime

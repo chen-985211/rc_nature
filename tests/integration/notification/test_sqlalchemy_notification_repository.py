@@ -137,6 +137,33 @@ def test_should_list_stale_delivering_task_due_for_delivery(tmp_path: Path) -> N
     assert [task.id for task in due_tasks] == ["stale_delivering_task"]
 
 
+def test_should_list_dead_letter_tasks_by_most_recent_update(tmp_path: Path) -> None:
+    repository = create_repository(tmp_path)
+    older_dead_letter_task = create_task(
+        task_id="older_dead_letter_task",
+        idempotency_key="older",
+    ).mark_dead_letter(error_message="HTTP 503")
+    newer_dead_letter_task = create_task(
+        task_id="newer_dead_letter_task",
+        idempotency_key="newer",
+    ).mark_dead_letter(error_message="HTTP 503")
+    failed_task = create_task(
+        task_id="failed_task",
+        idempotency_key="failed",
+    ).mark_failed(error_message="HTTP 400")
+    repository.save(older_dead_letter_task)
+    repository.save(newer_dead_letter_task)
+    repository.save(failed_task)
+    repository.save(older_dead_letter_task)
+
+    dead_letter_tasks = repository.list_dead_letter(limit=10)
+
+    assert [task.id for task in dead_letter_tasks] == [
+        "older_dead_letter_task",
+        "newer_dead_letter_task",
+    ]
+
+
 def test_should_save_and_list_delivery_attempts(tmp_path: Path) -> None:
     _, attempt_repository = create_repositories(tmp_path)
     started_at = datetime(2026, 7, 1, 12, 0, 0)

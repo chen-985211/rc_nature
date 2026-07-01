@@ -170,7 +170,7 @@ AI 按 TDD 执行：
 
 ## 2026-07-01：Phase 3 SQLite 持久化
 
-开发者询问数据库表如何管理。AI 建议 MVP 阶段使用 SQLAlchemy metadata：
+开发者询问数据库表如何管理。开发者确认 MVP 阶段使用 SQLAlchemy metadata：
 
 - 使用 `Base.metadata.create_all(engine)` 初始化表结构。
 - 不引入 Alembic。
@@ -202,7 +202,7 @@ AI 按 TDD 执行：
 
 ## 2026-07-01：Phase 4+5 自动投递与重试闭环
 
-开发者提出后续开发范围可以更大。AI 建议将 Phase 4 外部 HTTP 投递与 Phase 5 进程内 worker 合并，目标是一次性完成通知投递闭环 MVP。
+开发者提出后续开发范围可以更大，并确认将 Phase 4 外部 HTTP 投递与 Phase 5 进程内 worker 合并，目标是一次性完成通知投递闭环 MVP。
 
 AI 先给出 spec：
 
@@ -271,3 +271,35 @@ AI 执行内容：
 4. 更新 `docs/process.md`，记录 Phase 4+5 提交和 Phase 6 收尾。
 5. 更新 AI usage 总览和协作过程。
 6. 执行一致性关键词检查和最终质量门。
+
+## 2026-07-01：Phase 7 可观测性与人工补偿增强
+
+开发者希望一次性完成作业加分项，但保留开发者决策主导的记录方式。开发者确认范围后，AI 按 TDD 实现 Phase 7。
+
+本阶段背景：
+
+- MVP 已能提交、持久化、投递、重试和失败归档。
+- 失败任务需要更直接的排障入口，而不只依赖数据库或代码层 repository。
+- 人工补偿是可靠投递系统常见能力，但不必为此引入管理后台或队列基础设施。
+- 远端 CI 可以证明本地质量门不是只在开发机器上可运行。
+
+本阶段实现内容：
+
+- `GET /notifications/{task_id}/attempts`：查询单个任务的投递尝试明细。
+- `GET /notifications/dead-letter`：查询近期 dead letter 任务。
+- `POST /notifications/{task_id}/retry`：对 `failed` 或 `dead_letter` 任务发起人工重试。
+- 结构化日志：记录提交、投递结果、人工重试和 worker tick 异常。
+- GitHub Actions CI：执行 uv 依赖同步和 pre-commit 质量门。
+- `docs/api-examples.md`：补充本地启动、提交、查询、dead letter 和手动重试示例。
+
+本阶段取舍：
+
+- 不做管理后台，当前用 API 覆盖排障和人工补偿。
+- 不做分页游标，dead letter 查询先提供 `limit`。
+- 不引入 PostgreSQL、Alembic、队列或分布式锁，这些继续作为生产化演进项。
+- 不实现完整 metrics/tracing，当前先通过稳定事件名的结构化日志满足基础排障。
+
+本阶段状态：
+
+- 代码和文档已实现。
+- 待开发者审阅后再提交。

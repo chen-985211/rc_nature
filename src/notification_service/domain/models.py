@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 
@@ -33,6 +33,7 @@ class NotificationTask:
     last_error: str | None = None
     next_attempt_at: datetime | None = None
     delivery_lock_expires_at: datetime | None = None
+    updated_at: datetime | None = field(default=None, compare=False)
 
     @classmethod
     def create(
@@ -53,7 +54,13 @@ class NotificationTask:
         )
 
     def is_deliverable(self, *, now: datetime) -> bool:
-        return self.status in {TaskStatus.PENDING, TaskStatus.RETRYING} or (
+        if self.status == TaskStatus.PENDING:
+            return True
+
+        if self.status == TaskStatus.RETRYING:
+            return self.next_attempt_at is not None and self.next_attempt_at <= now
+
+        return (
             self.status == TaskStatus.DELIVERING
             and self.delivery_lock_expires_at is not None
             and self.delivery_lock_expires_at <= now
@@ -115,6 +122,17 @@ class NotificationTask:
             status=TaskStatus.DEAD_LETTER,
             last_error=error_message,
             next_attempt_at=None,
+            delivery_lock_expires_at=None,
+        )
+
+    def can_request_manual_retry(self) -> bool:
+        return self.status in {TaskStatus.FAILED, TaskStatus.DEAD_LETTER}
+
+    def request_manual_retry(self, *, now: datetime) -> "NotificationTask":
+        return replace(
+            self,
+            status=TaskStatus.RETRYING,
+            next_attempt_at=now,
             delivery_lock_expires_at=None,
         )
 

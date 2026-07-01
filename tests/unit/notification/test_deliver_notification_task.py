@@ -169,6 +169,35 @@ def test_should_ignore_task_that_is_not_deliverable() -> None:
     assert attempt_repository.list_by_task_id("task_123") == []
 
 
+def test_should_ignore_retrying_task_before_next_attempt_at() -> None:
+    repository = FakeNotificationTaskRepository()
+    attempt_repository = FakeDeliveryAttemptRepository()
+    dispatcher = FakeNotificationDispatcher([DispatchResult(status_code=204)])
+    now = datetime(2026, 7, 1, 12, 0, 0)
+    repository.save(
+        create_task().mark_retrying(
+            error_message="HTTP 503",
+            next_attempt_at=now + timedelta(minutes=5),
+        )
+    )
+    use_case = DeliverNotificationTaskUseCase(
+        task_repository=repository,
+        attempt_repository=attempt_repository,
+        dispatcher=dispatcher,
+        retry_policy=RetryPolicy(),
+        clock=FakeClock([now]),
+    )
+
+    result = use_case.execute("task_123")
+
+    saved_task = repository.get("task_123")
+    assert result is None
+    assert saved_task is not None
+    assert saved_task.status == TaskStatus.RETRYING
+    assert dispatcher.requests == []
+    assert attempt_repository.list_by_task_id("task_123") == []
+
+
 def create_task(*, max_attempts: int = 5) -> NotificationTask:
     return NotificationTask.create(
         task_id="task_123",

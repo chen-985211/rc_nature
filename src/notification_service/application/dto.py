@@ -43,3 +43,44 @@ class DeliverNotificationTaskResult:
     attempt_count: int
     last_error: str | None
     next_attempt_at: datetime | None
+
+
+@dataclass(frozen=True)
+class DeliveryAttemptResult:
+    attempt_id: str
+    attempt_no: int
+    started_at: datetime
+    finished_at: datetime | None
+    status_code: int | None
+    success: bool
+    error_message: str | None
+
+
+@dataclass(frozen=True)
+class GetDeliveryAttemptsResult:
+    task_id: str
+    attempts: list[DeliveryAttemptResult]
+
+
+@dataclass(frozen=True)
+class DeadLetterTaskResult:
+    task_id: str
+    url: str
+    method: str
+    attempt_count: int
+    max_attempts: int
+    last_error: str | None
+    updated_at: datetime | None
+    status: TaskStatus
+
+
+@dataclass(frozen=True)
+class ListDeadLetterTasksResult:
+    items: list[DeadLetterTaskResult]
+
+
+@dataclass(frozen=True)
+class ManualRetryNotificationResult:
+    task_id: str
+    status: TaskStatus
+    next_attempt_at: datetime
