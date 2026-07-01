@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
@@ -38,6 +39,8 @@ from notification_service.interfaces.schemas import (
     SubmitNotificationRequest,
     SubmitNotificationResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(
@@ -239,5 +242,10 @@ async def run_delivery_worker(
     interval_seconds: float,
 ) -> None:
     while True:
-        await asyncio.to_thread(worker.tick)
+        try:
+            await asyncio.to_thread(worker.tick)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Delivery worker tick failed")
         await asyncio.sleep(interval_seconds)

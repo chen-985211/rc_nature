@@ -40,7 +40,7 @@ AI Coding 作业：API 通知系统设计与实现。
 ## MVP 能力
 
 - 内部 token 鉴权：`X-Internal-Token`。
-- 提交通知任务：支持 URL、method、headers、body、idempotency key 和最大尝试次数。
+- 提交通知任务：支持 URL、method、headers、JSON-compatible body、idempotency key 和最大尝试次数。
 - 幂等提交：相同 `idempotency_key` 返回已有任务。
 - SQLite 持久化：任务和投递尝试均落库。
 - 状态查询：返回状态、尝试次数、最大尝试次数、最近错误和下次重试时间。
@@ -48,6 +48,7 @@ AI Coding 作业：API 通知系统设计与实现。
 - 失败判定：HTTP 2xx 成功，HTTP 429/5xx/网络错误/timeout 可重试，大多数 HTTP 4xx 不重试。
 - 固定退避：1 分钟、5 分钟、15 分钟、1 小时。
 - 失败归档：可重试失败达到最大尝试次数后进入 `dead_letter`。
+- 投递租约恢复：`delivering` 任务锁超时后会重新进入扫描，避免 worker 崩溃后永久卡住。
 - 可选进程内 worker：默认关闭，可通过环境变量开启。
 
 ## 可靠性语义
@@ -70,7 +71,7 @@ AI Coding 作业：API 通知系统设计与实现。
 - 投递前持久化，降低请求丢失风险。
 - 异步投递，不让业务系统等待供应商响应。
 - 对可恢复失败做有限重试。
-- 记录状态和投递尝试，便于追踪。
+- 记录状态和投递尝试，任务状态可通过 API 查询，投递尝试当前通过数据库或 repository 查询。
 
 当前 MVP 暂不解决：
 
@@ -158,6 +159,8 @@ uv run pre-commit install
 INTERNAL_API_TOKEN=dev-token uv run uvicorn notification_service.main:app --reload
 ```
 
+上面的命令只启动 API，适合提交任务和查询状态。要演示或运行自动可靠投递，请使用下面的 worker 启动命令。
+
 默认数据库文件为 `./notification_service.db`。可以通过 `DATABASE_URL` 指定 SQLite 文件：
 
 ```sh
@@ -175,6 +178,8 @@ DELIVERY_WORKER_INTERVAL_SECONDS=2 \
 DELIVERY_WORKER_BATCH_SIZE=10 \
 uv run uvicorn notification_service.main:app --reload
 ```
+
+当前 MVP 的请求 body 使用 JSON-compatible 数据结构发送；form、raw text、XML、multipart 等编码属于后续供应商适配层演进范围。
 
 提交一个通知任务：
 

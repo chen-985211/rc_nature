@@ -186,12 +186,13 @@ tests/
 - `max_attempts`：最大尝试次数。
 - `next_attempt_at`：下一次可投递时间。
 - `last_error`：最近失败原因。
+- `delivery_lock_expires_at`：投递租约过期时间，用于恢复 stale `delivering` 任务。
 - `created_at`、`updated_at`：创建和更新时间。
 - `idempotency_key`：调用方提供的幂等键，可选。
 
 建议行为：
 
-- `mark_delivering()`。
+- `mark_delivering(started_at, lock_timeout)`。
 - `mark_succeeded()`。
 - `mark_failed(error_message)`。
 - `mark_retrying(error_message, next_attempt_at)`。
@@ -218,7 +219,7 @@ tests/
 - HTTP 429 和 5xx 可重试。
 - 网络连接错误和超时可重试。
 - 大多数 4xx 不重试。
-- 使用指数退避，例如 1 分钟、5 分钟、15 分钟、1 小时。
+- MVP 使用固定退避：1 分钟、5 分钟、15 分钟、1 小时。
 - MVP 使用固定退避，后续多 worker 或高并发阶段再加入 jitter。
 
 ## 状态流转
@@ -261,7 +262,8 @@ sequenceDiagram
   App-->>API: "task id"
   API-->>Client: "202 Accepted"
   Worker->>App: "dispatch due tasks"
-  App->>Repo: "load and lock task"
+  App->>Repo: "load or recover due task"
+  App->>Repo: "mark delivering with lease"
   App->>Dispatcher: "send target request"
   Dispatcher->>Vendor: "HTTP request"
   Vendor-->>Dispatcher: "HTTP response or error"
@@ -271,16 +273,21 @@ sequenceDiagram
 
 ## 事务边界
 
-推荐事务边界：
+当前 MVP 事务边界：
 
 - 提交任务：创建任务和保存任务在一个事务内完成。
-- 领取任务：查询可投递任务并标记为 delivering 应在一个事务内完成。
-- 投递结果落库：记录 attempt 和更新 task 状态应在一个事务内完成。
+- 领取任务：worker 查询 due task 后，由 use case 将任务标记为 `delivering` 并设置投递租约。
+- 投递结果落库：当前实现分别保存 attempt 和最终 task 状态；如果中途崩溃，过期的 `delivering` 任务会重新进入扫描。
+
+理想生产化事务边界：
+
+- 查询可投递任务并标记为 delivering 应在一个事务内完成。
+- 记录 attempt 和更新 task 状态应在一个事务内完成，或通过 Unit of Work 明确管理。
 
 注意：
 
 - 不要把外部 HTTP 请求包在数据库事务中太久。
-- MVP 单 worker 时可以简化锁设计。
+- MVP 单 worker 时使用投递租约恢复 stale `delivering`，不实现分布式锁。
 - 多 worker 阶段需要数据库行锁、乐观锁或队列可见性超时来避免同一任务被并发投递。
 
 ## 幂等与重复投递

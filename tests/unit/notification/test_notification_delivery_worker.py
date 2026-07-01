@@ -60,6 +60,40 @@ def test_should_deliver_due_tasks_in_one_worker_tick() -> None:
     assert repository.get("future_retrying_task").status == TaskStatus.RETRYING  # type: ignore[union-attr]
 
 
+def test_should_recover_stale_delivering_task_in_one_worker_tick() -> None:
+    now = datetime(2026, 7, 1, 12, 10, 0)
+    repository = FakeNotificationTaskRepository()
+    attempt_repository = FakeDeliveryAttemptRepository()
+    dispatcher = FakeNotificationDispatcher([DispatchResult(status_code=204)])
+    clock = FakeClock([now, now, now])
+    repository.save(
+        create_task("stale_delivering_task").mark_delivering(
+            started_at=now - timedelta(minutes=10),
+            lock_timeout=timedelta(minutes=5),
+        )
+    )
+    use_case = DeliverNotificationTaskUseCase(
+        task_repository=repository,
+        attempt_repository=attempt_repository,
+        dispatcher=dispatcher,
+        retry_policy=RetryPolicy(),
+        clock=clock,
+    )
+    worker = NotificationDeliveryWorker(
+        task_repository=repository,
+        deliver_use_case=use_case,
+        clock=clock,
+        batch_size=10,
+    )
+
+    delivered_count = worker.tick()
+
+    saved_task = repository.get("stale_delivering_task")
+    assert delivered_count == 1
+    assert saved_task is not None
+    assert saved_task.status == TaskStatus.SUCCEEDED
+
+
 def create_task(task_id: str) -> NotificationTask:
     return NotificationTask.create(
         task_id=task_id,

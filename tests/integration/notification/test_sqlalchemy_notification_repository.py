@@ -112,6 +112,31 @@ def test_should_limit_due_delivery_tasks(tmp_path: Path) -> None:
     assert [task.id for task in due_tasks] == ["task_1"]
 
 
+def test_should_list_stale_delivering_task_due_for_delivery(tmp_path: Path) -> None:
+    repository = create_repository(tmp_path)
+    now = datetime(2026, 7, 1, 12, 10, 0)
+    stale_delivering_task = create_task(
+        task_id="stale_delivering_task",
+        idempotency_key="stale",
+    ).mark_delivering(
+        started_at=now - timedelta(minutes=10),
+        lock_timeout=timedelta(minutes=5),
+    )
+    active_delivering_task = create_task(
+        task_id="active_delivering_task",
+        idempotency_key="active",
+    ).mark_delivering(
+        started_at=now,
+        lock_timeout=timedelta(minutes=5),
+    )
+    repository.save(stale_delivering_task)
+    repository.save(active_delivering_task)
+
+    due_tasks = repository.list_due_for_delivery(limit=10, now=now)
+
+    assert [task.id for task in due_tasks] == ["stale_delivering_task"]
+
+
 def test_should_save_and_list_delivery_attempts(tmp_path: Path) -> None:
     _, attempt_repository = create_repositories(tmp_path)
     started_at = datetime(2026, 7, 1, 12, 0, 0)

@@ -244,6 +244,13 @@ AI 先给出 spec：
 
 - `828897e feat: add delivery worker`
 
+后续 review 修复：
+
+- 增加 `delivering` 投递租约，锁超时后任务重新进入 worker 扫描。
+- 后台 worker loop 捕获单轮异常并继续下一轮。
+- 文档明确当前 MVP 支持 JSON-compatible body，attempt 记录当前主要通过数据库或 repository 观测。
+- 架构文档区分当前 MVP 事务边界与后续生产化 Unit of Work 方向。
+
 ## 2026-07-01：Phase 6 交付文档收尾
 
 开发者确认进入交付收尾。AI 先给出 Phase 6 spec，再给出 plan，开发者确认后开始执行。

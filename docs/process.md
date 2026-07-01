@@ -6,7 +6,7 @@
 
 - 仓库名：`rc_nature`。
 - 当前分支：`main`。
-- 当前阶段：已完成提交通知任务 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定、可选进程内 worker 和交付文档收尾。
+- 当前阶段：已完成提交通知任务 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定、stale delivering 恢复、可选进程内 worker 和交付文档收尾。
 - 当前限制：尚未实现分布式 worker 锁、队列化调度、管理后台、手动重试 API 和复杂供应商治理。
 - 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
 - 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
@@ -189,6 +189,8 @@
 - 增加 `HttpNotificationDispatcher`，使用 `httpx` 执行外部 HTTP(S) 请求。
 - 增加 `NotificationDeliveryWorker.tick()`，扫描到期任务并批量投递。
 - FastAPI 支持通过 `DELIVERY_WORKER_ENABLED=true` 可选启动后台 worker。
+- 增加 `delivering` 投递租约，锁超时后会重新扫描，避免 worker 崩溃造成永久卡住。
+- 后台 worker loop 捕获单轮异常并继续下一轮。
 
 对应文件：
 

@@ -29,7 +29,7 @@
 - Python 项目使用 uv 管理，默认命令通过 `uv run ...` 执行。
 - 依赖版本通过 `pyproject.toml` 中的精确版本和 `uv.lock` 锁定。
 - pre-commit 是本地最终质量门，必须包含 ruff、mypy、import-linter 和 pytest。
-- 当前 MVP 已形成可靠投递闭环：提交任务、持久化、worker 扫描、HTTP 投递、重试或失败归档、状态查询。
+- 当前 MVP 已形成可靠投递闭环：提交任务、持久化、worker 扫描、HTTP 投递、重试或失败归档、stale delivering 恢复、状态查询。
 - 第一版不引入消息队列、分布式 worker 锁、管理后台或复杂供应商治理。
 
 ## 后续维护要求

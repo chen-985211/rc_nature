@@ -1,5 +1,5 @@
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 type JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
@@ -32,6 +32,7 @@ class NotificationTask:
     idempotency_key: str | None
     last_error: str | None = None
     next_attempt_at: datetime | None = None
+    delivery_lock_expires_at: datetime | None = None
 
     @classmethod
     def create(
@@ -51,28 +52,42 @@ class NotificationTask:
             idempotency_key=idempotency_key,
         )
 
-    def is_deliverable(self) -> bool:
-        return self.status in {TaskStatus.PENDING, TaskStatus.RETRYING}
+    def is_deliverable(self, *, now: datetime) -> bool:
+        return self.status in {TaskStatus.PENDING, TaskStatus.RETRYING} or (
+            self.status == TaskStatus.DELIVERING
+            and self.delivery_lock_expires_at is not None
+            and self.delivery_lock_expires_at <= now
+        )
 
-    def mark_delivering(self) -> "NotificationTask":
-        return replace(self, status=TaskStatus.DELIVERING)
+    def mark_delivering(
+        self,
+        *,
+        started_at: datetime,
+        lock_timeout: timedelta,
+    ) -> "NotificationTask":
+        return replace(
+            self,
+            status=TaskStatus.DELIVERING,
+            attempt_count=self.attempt_count + 1,
+            delivery_lock_expires_at=started_at + lock_timeout,
+        )
 
     def mark_succeeded(self) -> "NotificationTask":
         return replace(
             self,
             status=TaskStatus.SUCCEEDED,
-            attempt_count=self.attempt_count + 1,
             last_error=None,
             next_attempt_at=None,
+            delivery_lock_expires_at=None,
         )
 
     def mark_failed(self, *, error_message: str) -> "NotificationTask":
         return replace(
             self,
             status=TaskStatus.FAILED,
-            attempt_count=self.attempt_count + 1,
             last_error=error_message,
             next_attempt_at=None,
+            delivery_lock_expires_at=None,
         )
 
     def mark_retrying(
@@ -84,18 +99,23 @@ class NotificationTask:
         return replace(
             self,
             status=TaskStatus.RETRYING,
-            attempt_count=self.attempt_count + 1,
+            attempt_count=(
+                self.attempt_count
+                if self.status == TaskStatus.DELIVERING
+                else self.attempt_count + 1
+            ),
             last_error=error_message,
             next_attempt_at=next_attempt_at,
+            delivery_lock_expires_at=None,
         )
 
     def mark_dead_letter(self, *, error_message: str) -> "NotificationTask":
         return replace(
             self,
             status=TaskStatus.DEAD_LETTER,
-            attempt_count=self.attempt_count + 1,
             last_error=error_message,
             next_attempt_at=None,
+            delivery_lock_expires_at=None,
         )
 
 

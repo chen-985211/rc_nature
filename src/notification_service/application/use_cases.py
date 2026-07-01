@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from notification_service.application.dto import (
     DeliverNotificationTaskResult,
@@ -72,6 +72,8 @@ class GetNotificationStatusUseCase:
 
 
 class DeliverNotificationTaskUseCase:
+    DELIVERY_LOCK_TIMEOUT = timedelta(minutes=5)
+
     def __init__(
         self,
         *,
@@ -89,14 +91,17 @@ class DeliverNotificationTaskUseCase:
 
     def execute(self, task_id: str) -> DeliverNotificationTaskResult | None:
         task = self._task_repository.get(task_id)
-        if task is None or not task.is_deliverable():
+        started_at = self._clock.now()
+        if task is None or not task.is_deliverable(now=started_at):
             return None
 
-        delivering_task = task.mark_delivering()
+        delivering_task = task.mark_delivering(
+            started_at=started_at,
+            lock_timeout=self.DELIVERY_LOCK_TIMEOUT,
+        )
         self._task_repository.save(delivering_task)
 
-        attempt_no = task.attempt_count + 1
-        started_at = self._clock.now()
+        attempt_no = delivering_task.attempt_count
         dispatch_result = self._dispatcher.dispatch(task.target_request)
         finished_at = self._clock.now()
         error_message = self._error_message(dispatch_result)

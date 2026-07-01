@@ -37,9 +37,11 @@ class FakeNotificationTaskRepository:
             task
             for task in self._tasks_by_id.values()
             if task.status == TaskStatus.PENDING
+            or (task.status == TaskStatus.RETRYING and task.next_attempt_at <= now)
             or (
-                task.status == TaskStatus.RETRYING
-                and (task.next_attempt_at is None or task.next_attempt_at <= now)
+                task.status == TaskStatus.DELIVERING
+                and task.delivery_lock_expires_at is not None
+                and task.delivery_lock_expires_at <= now
             )
         ]
         return due_tasks[:limit]

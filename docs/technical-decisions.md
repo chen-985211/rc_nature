@@ -84,5 +84,6 @@ uv run pre-commit run --all-files
 - 内部鉴权：`X-Internal-Token`，从环境变量读取。
 - worker 扫描间隔：2 秒。
 - worker batch size：10。
+- delivering lock timeout：5 分钟，超时后重新纳入 worker 扫描。
 - Docker：MVP 第一版不强制。
 - CI：MVP 第一版不强制，后续可补 GitHub Actions。

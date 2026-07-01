@@ -13,7 +13,7 @@
 ### 解决的问题
 
 - 接收内部业务系统提交的 HTTP 通知任务。
-- 支持每个任务指定目标 URL、HTTP method、headers、body。
+- 支持每个任务指定目标 URL、HTTP method、headers、JSON-compatible body。
 - 在投递前持久化任务，降低请求丢失风险。
 - 异步投递外部 HTTP 请求，业务系统不等待供应商响应。
 - 记录投递状态、尝试次数、最近错误和下次重试时间。
@@ -59,6 +59,7 @@
 
 - 大多数 HTTP 4xx，例如 400、401、403、404。
 - 请求配置错误，例如 URL 非法、Header 不合法、Body 无法序列化。
+- form、raw text、XML、multipart 等非 JSON body 编码暂不作为 MVP 必需能力。
 
 重试方式：
 

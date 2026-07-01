@@ -93,10 +93,12 @@ class SqlAlchemyNotificationTaskRepository:
                         NotificationTaskRecord.status == TaskStatus.PENDING.value,
                         and_(
                             NotificationTaskRecord.status == TaskStatus.RETRYING.value,
-                            or_(
-                                NotificationTaskRecord.next_attempt_at.is_(None),
-                                NotificationTaskRecord.next_attempt_at <= now,
-                            ),
+                            NotificationTaskRecord.next_attempt_at <= now,
+                        ),
+                        and_(
+                            NotificationTaskRecord.status == TaskStatus.DELIVERING.value,
+                            NotificationTaskRecord.delivery_lock_expires_at.is_not(None),
+                            NotificationTaskRecord.delivery_lock_expires_at <= now,
                         ),
                     )
                 )
@@ -125,6 +127,7 @@ class SqlAlchemyNotificationTaskRepository:
             idempotency_key=task.idempotency_key,
             last_error=task.last_error,
             next_attempt_at=task.next_attempt_at,
+            delivery_lock_expires_at=task.delivery_lock_expires_at,
             created_at=created_at,
             updated_at=updated_at,
         )
@@ -146,6 +149,7 @@ class SqlAlchemyNotificationTaskRepository:
         record.idempotency_key = task.idempotency_key
         record.last_error = task.last_error
         record.next_attempt_at = task.next_attempt_at
+        record.delivery_lock_expires_at = task.delivery_lock_expires_at
         record.updated_at = updated_at
 
     def _to_domain(self, record: NotificationTaskRecord) -> NotificationTask:
@@ -163,6 +167,7 @@ class SqlAlchemyNotificationTaskRepository:
             idempotency_key=record.idempotency_key,
             last_error=record.last_error,
             next_attempt_at=record.next_attempt_at,
+            delivery_lock_expires_at=record.delivery_lock_expires_at,
         )
 
 
