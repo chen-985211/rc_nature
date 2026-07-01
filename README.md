@@ -135,6 +135,58 @@ AI Coding 作业：API 通知系统设计与实现。
 
 依赖版本通过 `pyproject.toml` 中的精确版本和 `uv.lock` 锁定。
 
+## 评审快速检查
+
+评审者可以按下面顺序检查项目。
+
+1. 同步锁定依赖：
+
+```sh
+uv sync --locked --group dev
+```
+
+2. 运行完整质量门：
+
+```sh
+uv run pre-commit run --all-files
+```
+
+质量门包含：
+
+- `ruff check .`
+- `ruff format --check .`
+- `mypy src`
+- `lint-imports`
+- `pytest`
+
+3. 启动 API：
+
+```sh
+INTERNAL_API_TOKEN=dev-token uv run uvicorn notification_service.main:app --reload
+```
+
+4. 启动 API 并开启自动投递 worker：
+
+```sh
+INTERNAL_API_TOKEN=dev-token \
+DELIVERY_WORKER_ENABLED=true \
+DELIVERY_WORKER_INTERVAL_SECONDS=2 \
+DELIVERY_WORKER_BATCH_SIZE=10 \
+uv run uvicorn notification_service.main:app --reload
+```
+
+5. 验证核心 API：
+
+- `POST /notifications`
+- `GET /notifications/{task_id}`
+- `GET /notifications/{task_id}/attempts`
+- `GET /notifications/dead-letter`
+- `POST /notifications/{task_id}/retry`
+
+完整 curl 示例见 [API 示例](docs/api-examples.md)。
+
+GitHub Actions CI 会在 `push` 和 `pull_request` 时执行同一套质量门。
+
 ## 本地开发
 
 安装依赖：
