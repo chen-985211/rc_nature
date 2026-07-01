@@ -139,6 +139,27 @@ AI Coding 作业：API 通知系统设计与实现。
 
 评审者可以按下面顺序检查项目。
 
+最短路径：
+
+```sh
+make review
+make run
+```
+
+启动后打开 FastAPI Swagger UI：
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+如需同时开启自动投递 worker：
+
+```sh
+make worker
+```
+
+如果当前环境没有 `make`，可以直接执行下面的原始命令。
+
 1. 同步锁定依赖：
 
 ```sh
