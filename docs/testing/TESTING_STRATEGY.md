@@ -33,7 +33,9 @@
 - 指数退避和 next_attempt_at 计算。
 - 幂等键和任务创建规则。
 
-### Application Tests
+单元测试目录按 DDD 业务领域组织，例如 `tests/unit/notification/` 和 `tests/unit/delivery/`。
+
+### Application Behavior Tests
 
 用于验证 use case 编排：
 
@@ -50,6 +52,8 @@
 - FastAPI 路由、请求校验和响应结构。
 - SQLAlchemy repository 与 SQLite 测试库。
 - worker 扫描待投递任务并更新状态。
+
+集成测试目录同样按 DDD 业务领域组织，例如 `tests/integration/notification/`。
 
 ### Contract Tests
 

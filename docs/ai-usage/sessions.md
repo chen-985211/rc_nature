@@ -107,3 +107,37 @@ AI 新增 [项目进度与规划](../process.md)，内容包括：
 - 后续业务 MVP 开发阶段规划。
 - 暂不做事项。
 - 每阶段完成标准。
+
+## 2026-07-01：Phase 1 提交通知任务 API
+
+开发者确认开始 PDF 需求中的 MVP 开发。AI 先给出 `POST /notifications` 的 spec，再给出 plan，开发者确认后开始实现。
+
+AI 按 TDD 执行：
+
+1. 编写 `notification` 业务域下的 unit 和 integration 失败测试。
+2. 运行测试，确认失败原因是目标模块尚不存在。
+3. 实现最小 domain 模型、application use case、in-memory repository、id generator 和 FastAPI route。
+4. 重新运行测试，确认功能测试通过。
+
+本阶段实现内容：
+
+- `NotificationTask`、`TargetRequest`、`TaskStatus`。
+- `SubmitNotificationCommand`、`SubmitNotificationResult`、`SubmitNotificationUseCase`。
+- `NotificationTaskRepository` 和 `IdGenerator` ports。
+- `InMemoryNotificationTaskRepository`。
+- `StaticIdGenerator`、`SequentialIdGenerator`、`UuidIdGenerator`。
+- `POST /notifications`。
+- `X-Internal-Token` 鉴权。
+- 请求字段校验。
+
+本阶段保留的限制：
+
+- 尚未实现 SQLite 持久化。
+- 尚未实现状态查询 API。
+- 尚未实现 worker。
+- 尚未实现外部 HTTP 投递、重试和 dead letter。
+
+开发者随后明确：测试不需要遵循 Clean Architecture 的分层组织，但需要遵循 DDD，按业务领域划分 unit 和 integration 测试。AI 据此将测试目录调整为：
+
+- `tests/unit/notification/`
+- `tests/integration/notification/`

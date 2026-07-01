@@ -8,7 +8,9 @@ AI Coding 作业：API 通知系统设计与实现。
 
 ## 当前状态
 
-项目已完成需求整理、文档初始化和 Python 项目骨架搭建。业务功能尚未实现。
+项目已完成需求整理、文档初始化、Python 项目骨架搭建，以及 `POST /notifications` 提交通知任务 API 的第一版垂直切片。
+
+当前 API 使用 in-memory repository，尚未接入 SQLite 持久化、worker、外部 HTTP 投递和重试。
 
 ## 文档导航
 
@@ -76,9 +78,44 @@ uv run pre-commit run --all-files
 uv run pre-commit install
 ```
 
+本地启动 API：
+
+```sh
+INTERNAL_API_TOKEN=dev-token uv run uvicorn notification_service.main:app --reload
+```
+
+提交一个通知任务：
+
+```sh
+curl -X POST http://127.0.0.1:8000/notifications \
+  -H 'Content-Type: application/json' \
+  -H 'X-Internal-Token: dev-token' \
+  -d '{
+    "url": "https://vendor.example.com/callback",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "event_id": "evt_123"
+    },
+    "idempotency_key": "signup_evt_123",
+    "max_attempts": 5
+  }'
+```
+
+成功响应：
+
+```json
+{
+  "task_id": "task_1",
+  "status": "pending"
+}
+```
+
 ## 下一步建议
 
-1. 为 `POST /notifications` 编写 spec。
-2. 按 TDD 实现接收通知请求的 HTTP API。
-3. 增加持久化、异步投递、重试和失败归档。
+1. 为 `GET /notifications/{task_id}` 编写 spec。
+2. 按 TDD 实现任务状态查询 API。
+3. 增加 SQLite 持久化、异步投递、重试和失败归档。
 4. 持续更新 `docs/ai-usage/`。

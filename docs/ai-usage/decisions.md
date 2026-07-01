@@ -14,6 +14,8 @@
 | 增加 ruff、mypy、pre-commit、import-linter | 已采纳 | 能保护代码质量、类型边界和 Clean Architecture 依赖方向。 |
 | 使用 uv 管理 Python 和依赖 | 已采纳 | 开发者明确要求，且 uv 能提供稳定的依赖同步和锁定体验。 |
 | 将 AI 使用说明拆成目录 | 已采纳 | 便于长期维护总览、协作过程和决策记录。 |
+| Phase 1 先使用 in-memory repository | 已采纳 | 先完成 API 与 use case 的垂直切片，SQLite 持久化放到后续阶段，避免一次性实现过多。 |
+| 测试目录按 DDD 业务领域组织 | 已采纳 | 测试关注业务能力保护，不需要复刻 Clean Architecture 分层；unit 和 integration 都按业务域划分。 |
 
 ## 暂不采纳或后置的建议
 
@@ -39,6 +41,9 @@
 - 依赖版本通过 `pyproject.toml` 精确版本和 `uv.lock` 锁定。
 - mypy 纳入必选代码质量工具。
 - import-linter 用于检查 Clean Architecture 依赖方向。
+- `POST /notifications` 第一版只创建任务，不执行外部 HTTP 投递。
+- Phase 1 不宣称已满足可靠持久化，可靠性闭环需要后续 SQLite、worker 和重试阶段补齐。
+- 测试组织采用 DDD 口径，例如 `tests/unit/notification/` 和 `tests/integration/notification/`。
 
 ## 后续需要继续记录的内容
 

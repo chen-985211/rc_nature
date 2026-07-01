@@ -6,7 +6,8 @@
 
 - 仓库名：`rc_nature`。
 - 当前分支：`main`。
-- 当前阶段：项目文档与 Python 工程骨架已完成，业务 MVP 功能尚未实现。
+- 当前阶段：已完成 `POST /notifications` 提交通知任务 API 的第一版垂直切片。
+- 当前限制：任务暂存在 in-memory repository 中，尚未接入 SQLite 持久化、worker、外部 HTTP 投递和重试。
 - 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
 - 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
 
@@ -113,11 +114,33 @@
 - [AI 协作过程](ai-usage/sessions.md)
 - [AI 建议与关键决策](ai-usage/decisions.md)
 
+### 8. Phase 1：提交通知任务 API
+
+已完成 `POST /notifications` 的第一版垂直切片：
+
+- 支持 `X-Internal-Token` 内部鉴权。
+- 校验 `url`、`method`、`headers`、`body`、`idempotency_key`、`max_attempts`。
+- 合法请求返回 `202 Accepted`、`task_id` 和 `pending`。
+- 创建 `NotificationTask` 领域模型和 `SubmitNotificationUseCase`。
+- 使用 in-memory repository 完成 API 到 use case 的闭环。
+- 按 DDD 业务域补充 `notification` 下的 unit 和 integration 测试。
+
+对应文件：
+
+- [domain models](../src/notification_service/domain/models.py)
+- [application use cases](../src/notification_service/application/use_cases.py)
+- [application ports](../src/notification_service/application/ports.py)
+- [in-memory repository](../src/notification_service/infrastructure/repositories.py)
+- [id generator](../src/notification_service/infrastructure/id_generator.py)
+- [FastAPI adapter](../src/notification_service/interfaces/api.py)
+- [API schemas](../src/notification_service/interfaces/schemas.py)
+
 ## 已完成提交
 
 - `16203cc docs: initialize project guidelines`
 - `443b797 chore: scaffold python project`
 - `e2aca43 docs: organize ai usage notes`
+- `0e3317d docs: add project progress tracker`
 
 ## 下一阶段目标
 
@@ -132,11 +155,11 @@
 - 校验目标 URL、method、headers、body、idempotency_key、max_attempts。
 - 创建通知任务并返回 `202 Accepted` 和 `task_id`。
 
-注意：
+状态：
 
-- 先写 spec，开发者确认后再写 plan。
-- 按 TDD 先写失败测试。
-- 本阶段可以先使用 repository port 和 fake repository，不一定立刻接真实数据库。
+- 已完成。
+- 当前使用 in-memory repository。
+- SQLite 持久化将在 Phase 3 实现。
 
 ### Phase 2：任务状态查询 API
 
@@ -151,7 +174,7 @@
 
 - 使用 SQLite + SQLAlchemy 实现任务持久化。
 - 建立 `notification_tasks` 和 `delivery_attempts`。
-- 补充 repository integration tests。
+- 在 `tests/integration/notification/` 下补充 repository integration tests。
 
 ### Phase 4：投递与重试
 
