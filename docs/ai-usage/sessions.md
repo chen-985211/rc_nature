@@ -239,3 +239,28 @@ AI 先给出 spec：
 - MVP 使用固定退避：1m、5m、15m、1h。
 - jitter 暂不实现，后续多 worker 或高并发重试阶段再加入。
 - 不引入 Kafka、Celery、RabbitMQ 或分布式锁。
+
+本阶段提交：
+
+- `828897e feat: add delivery worker`
+
+## 2026-07-01：Phase 6 交付文档收尾
+
+开发者确认进入交付收尾。AI 先给出 Phase 6 spec，再给出 plan，开发者确认后开始执行。
+
+本阶段目标：
+
+- 对照 PDF 作业要求检查最终交付物。
+- 让 README 能独立说明问题理解、核心设计、MVP 能力、可靠性语义、边界取舍和演进方向。
+- 新增交付验收清单。
+- 更新 process 和 AI usage，记录当前完成状态。
+- 不新增业务功能，不引入新基础设施。
+
+AI 执行内容：
+
+1. 复查 `docs/assignment-requirements.md` 和当前 README/process/AI usage。
+2. 扩展 README，使其成为作业交付入口。
+3. 新增 `docs/delivery-checklist.md`，逐项对照作业要求。
+4. 更新 `docs/process.md`，记录 Phase 4+5 提交和 Phase 6 收尾。
+5. 更新 AI usage 总览和协作过程。
+6. 执行一致性关键词检查和最终质量门。

@@ -17,6 +17,8 @@
 - 根据开发者要求补充了严格 TDD 规范和 pre-commit 质量门。
 - 按照 TDD 初始化了 Python 项目骨架。
 - 根据开发者要求改用 uv 管理 Python 和依赖，并通过 `uv.lock` 锁定完整依赖树。
+- 按照确认后的 spec 和 plan，实现了通知任务提交、状态查询、SQLite 持久化、外部 HTTP 投递、重试判定和可选进程内 worker。
+- 协助维护 README、架构文档、进度文档和交付验收清单，确保最终交付说明与代码能力一致。
 
 ## 当前关键结论
 
@@ -27,6 +29,8 @@
 - Python 项目使用 uv 管理，默认命令通过 `uv run ...` 执行。
 - 依赖版本通过 `pyproject.toml` 中的精确版本和 `uv.lock` 锁定。
 - pre-commit 是本地最终质量门，必须包含 ruff、mypy、import-linter 和 pytest。
+- 当前 MVP 已形成可靠投递闭环：提交任务、持久化、worker 扫描、HTTP 投递、重试或失败归档、状态查询。
+- 第一版不引入消息队列、分布式 worker 锁、管理后台或复杂供应商治理。
 
 ## 后续维护要求
 

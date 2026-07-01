@@ -6,7 +6,7 @@
 
 - 仓库名：`rc_nature`。
 - 当前分支：`main`。
-- 当前阶段：已完成提交通知任务 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定和可选进程内 worker。
+- 当前阶段：已完成提交通知任务 API、任务状态查询 API、SQLite 持久化、外部 HTTP 投递、重试判定、可选进程内 worker 和交付文档收尾。
 - 当前限制：尚未实现分布式 worker 锁、队列化调度、管理后台、手动重试 API 和复杂供应商治理。
 - 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
 - 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
@@ -32,6 +32,7 @@
 
 - [README](../README.md)
 - [AGENTS.md](../AGENTS.md)
+- [交付验收清单](delivery-checklist.md)
 - [MVP 计划](mvp-plan.md)
 - [演进方案](evolution-plan.md)
 - [技术决策](technical-decisions.md)
@@ -204,6 +205,22 @@
 - [HTTP dispatcher unit tests](../tests/unit/notification/test_http_notification_dispatcher.py)
 - [worker unit tests](../tests/unit/notification/test_notification_delivery_worker.py)
 
+### 12. Phase 6：交付文档收尾
+
+已完成作业交付前的文档收尾：
+
+- README 增加问题理解、核心设计、MVP 能力、可靠性语义、边界取舍和演进方向。
+- 新增交付验收清单，对照 PDF 作业要求检查当前覆盖情况。
+- 更新 process 和 AI usage，记录 Phase 4+5 已提交和 Phase 6 收尾过程。
+- 复查文档口径，避免描述超出当前代码能力。
+
+对应文件：
+
+- [README](../README.md)
+- [交付验收清单](delivery-checklist.md)
+- [AI 协作过程](ai-usage/sessions.md)
+- [项目进度与规划](process.md)
+
 ## 已完成提交
 
 - `16203cc docs: initialize project guidelines`
@@ -213,10 +230,11 @@
 - `a26cb96 feat: add notification submission api`
 - `d4fbf08 feat: add notification status api`
 - `2d33e6a feat: add sqlite persistence`
+- `828897e feat: add delivery worker`
 
 ## 下一阶段目标
 
-下一阶段进入业务 MVP 开发，建议顺序如下。
+MVP 核心闭环已完成，下一阶段建议进入生产化增强。历史阶段记录如下。
 
 ### Phase 1：提交通知任务 API
 
@@ -299,7 +317,7 @@
 
 状态：
 
-- 下一阶段。
+- 已完成。
 
 ### Phase 7：生产化增强
 
