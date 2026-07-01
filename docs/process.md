@@ -6,8 +6,8 @@
 
 - 仓库名：`rc_nature`。
 - 当前分支：`main`。
-- 当前阶段：已完成提交通知任务 API 和任务状态查询 API。
-- 当前限制：任务暂存在 in-memory repository 中，尚未接入 SQLite 持久化、worker、外部 HTTP 投递和重试。
+- 当前阶段：已完成提交通知任务 API、任务状态查询 API 和 SQLite 持久化。
+- 当前限制：尚未实现 worker、外部 HTTP 投递、重试和失败归档。
 - 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
 - 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
 
@@ -122,7 +122,7 @@
 - 校验 `url`、`method`、`headers`、`body`、`idempotency_key`、`max_attempts`。
 - 合法请求返回 `202 Accepted`、`task_id` 和 `pending`。
 - 创建 `NotificationTask` 领域模型和 `SubmitNotificationUseCase`。
-- 使用 in-memory repository 完成 API 到 use case 的闭环。
+- 初始实现使用 in-memory repository 完成 API 到 use case 的闭环，Phase 3 后默认实现已切换为 SQLite repository。
 - 按 DDD 业务域补充 `notification` 下的 unit 和 integration 测试。
 
 对应文件：
@@ -155,6 +155,26 @@
 - [notification unit tests](../tests/unit/notification/)
 - [notification integration tests](../tests/integration/notification/)
 
+### 10. Phase 3：SQLite 持久化
+
+已完成 SQLite + SQLAlchemy 持久化：
+
+- `POST /notifications` 创建任务时写入 SQLite。
+- `GET /notifications/{task_id}` 从 SQLite 读取任务。
+- 相同 `idempotency_key` 返回已有任务。
+- 使用同一个 SQLite 文件重新创建 app 后，仍可查询之前创建的任务。
+- 建立 `notification_tasks` 表。
+- 建立 `delivery_attempts` 预留表。
+- 使用 SQLAlchemy `Base.metadata.create_all(engine)` 初始化表结构。
+- 本阶段不引入 Alembic，后续生产化再演进。
+
+对应文件：
+
+- [database helpers](../src/notification_service/infrastructure/database.py)
+- [ORM models](../src/notification_service/infrastructure/orm_models.py)
+- [SQLAlchemy repository](../src/notification_service/infrastructure/repositories.py)
+- [repository integration tests](../tests/integration/notification/test_sqlalchemy_notification_repository.py)
+
 ## 已完成提交
 
 - `16203cc docs: initialize project guidelines`
@@ -162,6 +182,7 @@
 - `e2aca43 docs: organize ai usage notes`
 - `0e3317d docs: add project progress tracker`
 - `a26cb96 feat: add notification submission api`
+- `d4fbf08 feat: add notification status api`
 
 ## 下一阶段目标
 
@@ -179,8 +200,8 @@
 状态：
 
 - 已完成。
-- 当前使用 in-memory repository。
-- SQLite 持久化将在 Phase 3 实现。
+- 初始实现使用 in-memory repository。
+- SQLite 持久化已在 Phase 3 完成。
 
 ### Phase 2：任务状态查询 API
 
@@ -192,7 +213,7 @@
 状态：
 
 - 已完成。
-- 当前使用 in-memory repository。
+- 默认 repository 已在 Phase 3 切换为 SQLite。
 - `last_error` 和 `next_attempt_at` 目前为 `null`。
 
 ### Phase 3：持久化实现
@@ -202,6 +223,12 @@
 - 使用 SQLite + SQLAlchemy 实现任务持久化。
 - 建立 `notification_tasks` 和 `delivery_attempts`。
 - 在 `tests/integration/notification/` 下补充 repository integration tests。
+
+状态：
+
+- 已完成。
+- MVP 使用 SQLAlchemy `create_all` 管理表结构。
+- Alembic 作为后续生产化演进项。
 
 ### Phase 4：投递与重试
 

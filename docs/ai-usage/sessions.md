@@ -132,7 +132,7 @@ AI 按 TDD 执行：
 
 本阶段保留的限制：
 
-- 尚未实现 SQLite 持久化。
+- 该阶段暂未实现 SQLite 持久化，后续 Phase 3 已补齐。
 - 尚未实现状态查询 API。
 - 尚未实现 worker。
 - 尚未实现外部 HTTP 投递、重试和 dead letter。
@@ -166,4 +166,36 @@ AI 按 TDD 执行：
 
 - 仍使用 in-memory repository。
 - `last_error` 和 `next_attempt_at` 暂时为 `null`。
-- 尚未实现 SQLite 持久化、worker、外部 HTTP 投递和重试。
+- 该阶段暂未实现 SQLite 持久化、worker、外部 HTTP 投递和重试；SQLite 持久化后续 Phase 3 已补齐。
+
+## 2026-07-01：Phase 3 SQLite 持久化
+
+开发者询问数据库表如何管理。AI 建议 MVP 阶段使用 SQLAlchemy metadata：
+
+- 使用 `Base.metadata.create_all(engine)` 初始化表结构。
+- 不引入 Alembic。
+- Alembic 放到生产化或多环境部署阶段再引入。
+
+开发者确认后，AI 按 TDD 执行：
+
+1. 编写 SQLite repository integration 失败测试。
+2. 编写 app 重新创建后仍可查询任务的失败测试。
+3. 增加 SQLAlchemy `Base`、engine、session factory 和 `init_database`。
+4. 增加 `notification_tasks` 和 `delivery_attempts` ORM 表。
+5. 增加 `SqlAlchemyNotificationTaskRepository`。
+6. 将 `create_app` 默认 repository 从 in-memory 切换为 SQLite。
+7. 运行测试确认通过。
+
+本阶段实现内容：
+
+- SQLite 持久化通知任务。
+- 根据 task id 查询 SQLite 中的任务。
+- 根据 idempotency key 查询已有任务。
+- 使用同一个 SQLite 文件重建 app 后仍可查询任务。
+- 预留 `delivery_attempts` 表。
+
+本阶段保留的限制：
+
+- 尚未实现 worker。
+- 尚未实现外部 HTTP 投递。
+- 尚未实现重试、dead letter 和投递尝试记录写入。

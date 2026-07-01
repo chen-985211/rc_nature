@@ -8,9 +8,9 @@ AI Coding 作业：API 通知系统设计与实现。
 
 ## 当前状态
 
-项目已完成需求整理、文档初始化、Python 项目骨架搭建、`POST /notifications` 提交通知任务 API，以及 `GET /notifications/{task_id}` 任务状态查询 API。
+项目已完成需求整理、文档初始化、Python 项目骨架搭建、通知任务提交 API、任务状态查询 API，以及 SQLite 持久化。
 
-当前 API 使用 in-memory repository，尚未接入 SQLite 持久化、worker、外部 HTTP 投递和重试。
+当前尚未实现 worker、外部 HTTP 投递和重试。
 
 ## 文档导航
 
@@ -41,6 +41,7 @@ AI Coding 作业：API 通知系统设计与实现。
 - SQLAlchemy
 - SQLite
 - httpx
+- httpx2
 - pytest
 - ruff
 - mypy
@@ -82,6 +83,14 @@ uv run pre-commit install
 
 ```sh
 INTERNAL_API_TOKEN=dev-token uv run uvicorn notification_service.main:app --reload
+```
+
+默认数据库文件为 `./notification_service.db`。可以通过 `DATABASE_URL` 指定 SQLite 文件：
+
+```sh
+INTERNAL_API_TOKEN=dev-token \
+DATABASE_URL=sqlite:///./local_notification_service.db \
+uv run uvicorn notification_service.main:app --reload
 ```
 
 提交一个通知任务：
@@ -135,7 +144,7 @@ curl http://127.0.0.1:8000/notifications/task_1 \
 
 ## 下一步建议
 
-1. 为 SQLite 持久化编写 spec。
-2. 按 TDD 实现 `notification_tasks` 和 `delivery_attempts`。
-3. 增加异步投递、重试和失败归档。
+1. 为外部 HTTP 投递与重试编写 spec。
+2. 按 TDD 实现 httpx 投递 adapter、失败判定和 retry policy。
+3. 增加进程内 worker 和失败归档。
 4. 持续更新 `docs/ai-usage/`。

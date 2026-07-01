@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,8 +8,11 @@ from notification_service.interfaces.api import create_app
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    with TestClient(create_app(internal_api_token="secret-token")) as test_client:
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    database_url = f"sqlite:///{tmp_path / 'notification_service.db'}"
+    with TestClient(
+        create_app(internal_api_token="secret-token", database_url=database_url)
+    ) as test_client:
         yield test_client
 
 
@@ -127,6 +131,31 @@ def test_should_return_404_for_missing_notification(client: TestClient) -> None:
     )
 
     assert response.status_code == 404
+
+
+def test_should_get_notification_after_app_recreation(tmp_path: Path) -> None:
+    database_url = f"sqlite:///{tmp_path / 'notification_service.db'}"
+    with TestClient(
+        create_app(internal_api_token="secret-token", database_url=database_url)
+    ) as first_client:
+        submit_response = first_client.post(
+            "/notifications",
+            headers={"X-Internal-Token": "secret-token"},
+            json=valid_payload(),
+        )
+    task_id = submit_response.json()["task_id"]
+
+    with TestClient(
+        create_app(internal_api_token="secret-token", database_url=database_url)
+    ) as second_client:
+        response = second_client.get(
+            f"/notifications/{task_id}",
+            headers={"X-Internal-Token": "secret-token"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["task_id"] == task_id
+    assert response.json()["status"] == "pending"
 
 
 def valid_payload() -> dict[str, object]:

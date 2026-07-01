@@ -54,7 +54,7 @@
 演进动作：
 
 - 将 SQLite 替换为 PostgreSQL 或 MySQL。
-- 增加数据库迁移工具，例如 Alembic。
+- 增加数据库迁移工具，例如 Alembic。MVP 阶段先使用 SQLAlchemy `Base.metadata.create_all(engine)` 管理表结构。
 - 为任务表增加必要索引，例如 status、next_attempt_at、created_at。
 - 增加结构化日志。
 - 增加基础 metrics，例如提交数、成功数、失败数、重试数、投递延迟。

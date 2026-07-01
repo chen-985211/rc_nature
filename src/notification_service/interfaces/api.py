@@ -9,8 +9,13 @@ from notification_service.application.use_cases import (
     GetNotificationStatusUseCase,
     SubmitNotificationUseCase,
 )
+from notification_service.infrastructure.database import (
+    create_engine_from_url,
+    create_session_factory,
+    init_database,
+)
 from notification_service.infrastructure.id_generator import SequentialIdGenerator
-from notification_service.infrastructure.repositories import InMemoryNotificationTaskRepository
+from notification_service.infrastructure.repositories import SqlAlchemyNotificationTaskRepository
 from notification_service.interfaces.schemas import (
     NotificationStatusResponse,
     SubmitNotificationRequest,
@@ -21,12 +26,13 @@ from notification_service.interfaces.schemas import (
 def create_app(
     *,
     internal_api_token: str | None = None,
+    database_url: str | None = None,
     repository: NotificationTaskRepository | None = None,
     id_generator: IdGenerator | None = None,
 ) -> FastAPI:
     app = FastAPI(title="rc_nature Notification Service")
     expected_token = internal_api_token or os.getenv("INTERNAL_API_TOKEN")
-    task_repository = repository or InMemoryNotificationTaskRepository()
+    task_repository = repository or create_sqlalchemy_repository(database_url)
     task_id_generator = id_generator or SequentialIdGenerator()
 
     def require_internal_token(
@@ -86,3 +92,21 @@ def create_app(
         )
 
     return app
+
+
+def create_sqlalchemy_repository(database_url: str | None) -> SqlAlchemyNotificationTaskRepository:
+    resolved_database_url = resolve_database_url(database_url)
+    engine = create_engine_from_url(resolved_database_url)
+    init_database(engine)
+    return SqlAlchemyNotificationTaskRepository(create_session_factory(engine))
+
+
+def resolve_database_url(database_url: str | None) -> str:
+    if database_url is not None:
+        return database_url
+
+    env_database_url = os.getenv("DATABASE_URL")
+    if env_database_url is not None:
+        return env_database_url
+
+    return "sqlite:///./notification_service.db"

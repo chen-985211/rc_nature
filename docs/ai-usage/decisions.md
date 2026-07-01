@@ -16,6 +16,7 @@
 | 将 AI 使用说明拆成目录 | 已采纳 | 便于长期维护总览、协作过程和决策记录。 |
 | Phase 1 先使用 in-memory repository | 已采纳 | 先完成 API 与 use case 的垂直切片，SQLite 持久化放到后续阶段，避免一次性实现过多。 |
 | 测试目录按 DDD 业务领域组织 | 已采纳 | 测试关注业务能力保护，不需要复刻 Clean Architecture 分层；unit 和 integration 都按业务域划分。 |
+| MVP 使用 SQLAlchemy metadata 管理表 | 已采纳 | 表结构少且处于 MVP 阶段，`create_all` 足够；Alembic 放到生产化演进。 |
 
 ## 暂不采纳或后置的建议
 
@@ -28,6 +29,7 @@
 | 第一版做多区域灾备 | 暂不采纳 | 成本和复杂度过高，不符合 MVP 目标。 |
 | 声称恰好一次投递 | 不采纳 | 外部供应商不一定支持幂等或事务确认，承诺恰好一次不真实。 |
 | 第一版强制 Docker 和 CI | 暂不采纳 | 先保证本地运行、测试和质量门完整；CI 后续可补。 |
+| Phase 3 引入 Alembic | 暂不采纳 | 当前只需验证 SQLite 持久化闭环，迁移体系后置到生产化阶段。 |
 
 ## 开发者确认的关键决策
 
@@ -44,7 +46,9 @@
 - `POST /notifications` 第一版只创建任务，不执行外部 HTTP 投递。
 - Phase 1 不宣称已满足可靠持久化，可靠性闭环需要后续 SQLite、worker 和重试阶段补齐。
 - 测试组织采用 DDD 口径，例如 `tests/unit/notification/` 和 `tests/integration/notification/`。
-- `GET /notifications/{task_id}` 第一版只查询 in-memory 任务状态，`last_error` 和 `next_attempt_at` 先保留为可空字段。
+- `GET /notifications/{task_id}` 第一版先查询 in-memory 任务状态；Phase 3 后查询 SQLite 持久化任务，`last_error` 和 `next_attempt_at` 先保留为可空字段。
+- Phase 3 起默认 repository 切换为 SQLite + SQLAlchemy。
+- 数据库表通过 SQLAlchemy `Base.metadata.create_all(engine)` 初始化。
 
 ## 后续需要继续记录的内容
 

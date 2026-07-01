@@ -20,11 +20,23 @@
 - httpx：外部 HTTP(S) 投递。
 - uvicorn：本地 ASGI 服务运行。
 
+## 数据库表管理
+
+- MVP 使用 SQLAlchemy metadata 初始化表结构。
+- 初始化方式：`Base.metadata.create_all(engine)`。
+- 本阶段不引入 Alembic。
+- 不使用 Alembic 的原因：
+  - MVP 表结构少，变更频率低。
+  - 当前目标是验证可靠持久化闭环。
+  - Alembic 会增加迁移目录、命令、版本管理和说明成本。
+- 后续进入生产化部署、多环境管理或表结构频繁变更时，再引入 Alembic migration。
+
 ## 开发与质量工具
 
 MVP 必选：
 
 - pytest：测试框架。
+- httpx2：Starlette/FastAPI `TestClient` 依赖，避免测试运行时退回旧 `httpx` 兼容路径。
 - pytest-cov：覆盖率观察。
 - ruff：lint 与 format check。
 - mypy：静态类型检查。
