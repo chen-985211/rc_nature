@@ -1,0 +1,205 @@
+# 项目进度与规划
+
+本文档记录当前仓库已经完成的任务、当前状态，以及后续开发规划。后续每完成一个阶段或调整优先级，都应更新本文档。
+
+## 当前仓库状态
+
+- 仓库名：`rc_nature`。
+- 当前分支：`main`。
+- 当前阶段：项目文档与 Python 工程骨架已完成，业务 MVP 功能尚未实现。
+- 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
+- 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
+
+## 已完成任务
+
+### 1. 作业要求解析
+
+已从 PDF 作业说明中整理出：
+
+- 作业背景和目标。
+- 提交内容要求。
+- 系统边界、可靠性与失败处理、取舍与演进要求。
+- 评估重点。
+
+对应文档：
+
+- [作业要求整理](assignment-requirements.md)
+
+### 2. 项目文档初始化
+
+已建立基础项目文档：
+
+- [README](../README.md)
+- [AGENTS.md](../AGENTS.md)
+- [MVP 计划](mvp-plan.md)
+- [演进方案](evolution-plan.md)
+- [技术决策](technical-decisions.md)
+
+### 3. AI 协作规范
+
+已明确 AI 开发过程要求：
+
+- 必须先等开发者提出需求。
+- AI 先给 spec。
+- 开发者确认 spec 后，AI 再给 plan。
+- 最后根据 plan 以 TDD 方式实现代码。
+
+对应文档：
+
+- [AI 开发流程规范](development-process.md)
+- [AI 使用说明](ai-usage/)
+
+### 4. 架构基线
+
+已确认架构采用 DDD 与 Clean Architecture 混合方式。
+
+已明确：
+
+- domain、application、interfaces、infrastructure 分层职责。
+- 依赖方向。
+- 领域模型候选。
+- 状态流转。
+- 请求生命周期。
+- 后续演进扩展点。
+
+对应文档：
+
+- [架构文档](architecture.md)
+
+### 5. TDD 与测试规范
+
+已建立测试规范和质量门：
+
+- 严格 TDD。
+- 测试矩阵。
+- 测试目录规范。
+- 测试最低要求。
+- 测试运行手册。
+- pre-commit 纳入 pytest。
+
+对应文档：
+
+- [测试策略与 TDD](testing/TESTING_STRATEGY.md)
+- [测试矩阵](testing/TESTING_MATRIX.md)
+- [测试目录规范](testing/TESTING_LAYOUT.md)
+- [测试要求](testing/TESTING_REQUIREMENTS.md)
+- [测试运行手册](testing/TESTING_RUNBOOK.md)
+
+### 6. Python 项目骨架
+
+已完成 Python 项目骨架搭建：
+
+- 使用 Python 3.12。
+- 使用 uv 管理 Python、虚拟环境和依赖。
+- 使用 `uv.lock` 锁定完整依赖树。
+- 创建 DDD + Clean Architecture 目录结构。
+- 配置 ruff、mypy、pytest、pre-commit、import-linter。
+- 增加 import smoke test。
+
+对应文件：
+
+- [pyproject.toml](../pyproject.toml)
+- [uv.lock](../uv.lock)
+- [.python-version](../.python-version)
+- [.pre-commit-config.yaml](../.pre-commit-config.yaml)
+- [notification_service package](../src/notification_service/__init__.py)
+- [import smoke test](../tests/unit/test_package_import.py)
+
+### 7. AI 使用说明目录化
+
+已将原单文件 AI 使用说明拆成目录结构：
+
+- [AI 使用说明总览](ai-usage/README.md)
+- [AI 协作过程](ai-usage/sessions.md)
+- [AI 建议与关键决策](ai-usage/decisions.md)
+
+## 已完成提交
+
+- `16203cc docs: initialize project guidelines`
+- `443b797 chore: scaffold python project`
+- `e2aca43 docs: organize ai usage notes`
+
+## 下一阶段目标
+
+下一阶段进入业务 MVP 开发，建议顺序如下。
+
+### Phase 1：提交通知任务 API
+
+目标：
+
+- 实现 `POST /notifications`。
+- 支持内部 token 鉴权。
+- 校验目标 URL、method、headers、body、idempotency_key、max_attempts。
+- 创建通知任务并返回 `202 Accepted` 和 `task_id`。
+
+注意：
+
+- 先写 spec，开发者确认后再写 plan。
+- 按 TDD 先写失败测试。
+- 本阶段可以先使用 repository port 和 fake repository，不一定立刻接真实数据库。
+
+### Phase 2：任务状态查询 API
+
+目标：
+
+- 实现 `GET /notifications/{task_id}`。
+- 返回任务状态、尝试次数、最近错误、下次重试时间。
+
+### Phase 3：持久化实现
+
+目标：
+
+- 使用 SQLite + SQLAlchemy 实现任务持久化。
+- 建立 `notification_tasks` 和 `delivery_attempts`。
+- 补充 repository integration tests。
+
+### Phase 4：投递与重试
+
+目标：
+
+- 实现 httpx 投递 adapter。
+- 实现成功、可重试失败、不可重试失败判定。
+- 实现指数退避、jitter、dead_letter。
+- 补充 fake dispatcher、MockTransport 或本地服务测试。
+
+### Phase 5：进程内 worker
+
+目标：
+
+- 实现进程内定时 worker。
+- 扫描待投递和到期重试任务。
+- 每 2 秒扫描一次，每批最多 10 条。
+
+### Phase 6：文档收尾
+
+目标：
+
+- 更新 README 运行方式和 API 示例。
+- 更新架构文档中的实际实现细节。
+- 更新 AI 使用说明。
+- 检查作业要求是否全部覆盖。
+
+## 暂不做事项
+
+以下事项已明确不作为第一版 MVP 目标：
+
+- 微服务拆分。
+- Kafka 或完整消息队列。
+- 可视化管理后台。
+- 复杂供应商配置平台。
+- 多区域灾备。
+- Docker 强制要求。
+- CI 强制要求。
+- 恰好一次投递承诺。
+
+## 每阶段完成标准
+
+每个开发阶段完成前必须满足：
+
+- spec 已确认。
+- plan 已确认。
+- TDD 流程已执行。
+- 相关测试已添加并通过。
+- `uv run pre-commit run --all-files` 已通过。
+- 相关文档已更新。
+- AI 使用说明已记录本阶段协作和关键决策。

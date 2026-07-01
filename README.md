@@ -14,6 +14,7 @@ AI Coding 作业：API 通知系统设计与实现。
 
 - [作业要求整理](docs/assignment-requirements.md)：从 PDF 作业说明中提取的完整要求。
 - [AI 开发流程规范](docs/development-process.md)：规定需求、spec、确认、plan、代码实现的协作顺序。
+- [项目进度与规划](docs/process.md)：记录已完成任务、当前状态和后续开发计划。
 - [技术决策](docs/technical-decisions.md)：记录技术栈、依赖管理、质量工具和 MVP 默认值。
 - [架构文档](docs/architecture.md)：DDD 与 Clean Architecture 混合架构、分层职责和目录结构。
 - [MVP 计划](docs/mvp-plan.md)：第一版系统边界、可靠性策略和演进方向。

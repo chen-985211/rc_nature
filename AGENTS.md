@@ -7,12 +7,13 @@
 1. 先读 [README.md](README.md)，了解项目目标和当前状态。
 2. 再读 [docs/assignment-requirements.md](docs/assignment-requirements.md)，确认作业原始要求。
 3. 再读 [docs/development-process.md](docs/development-process.md)，严格遵守“需求 -> spec -> 确认 -> plan -> 代码”的开发流程。
-4. 再读 [docs/technical-decisions.md](docs/technical-decisions.md)，确认技术栈、依赖管理和 MVP 默认值。
-5. 再读 [docs/architecture.md](docs/architecture.md)，遵循 DDD 与 Clean Architecture 的分层和依赖方向。
-6. 然后读 [docs/mvp-plan.md](docs/mvp-plan.md)，理解当前建议的 MVP 边界和取舍。
-7. 如涉及架构扩展，再读 [docs/evolution-plan.md](docs/evolution-plan.md)，遵循分阶段演进路线。
-8. 涉及代码行为时，阅读 [docs/testing/TESTING_STRATEGY.md](docs/testing/TESTING_STRATEGY.md)，并按测试矩阵和运行手册执行 TDD。
-9. 修改完成后更新 [docs/ai-usage/](docs/ai-usage/)，记录 AI 参与了什么、没有采纳什么、哪些决策由人类确认。
+4. 再读 [docs/process.md](docs/process.md)，确认当前完成状态和下一步规划。
+5. 再读 [docs/technical-decisions.md](docs/technical-decisions.md)，确认技术栈、依赖管理和 MVP 默认值。
+6. 再读 [docs/architecture.md](docs/architecture.md)，遵循 DDD 与 Clean Architecture 的分层和依赖方向。
+7. 然后读 [docs/mvp-plan.md](docs/mvp-plan.md)，理解当前建议的 MVP 边界和取舍。
+8. 如涉及架构扩展，再读 [docs/evolution-plan.md](docs/evolution-plan.md)，遵循分阶段演进路线。
+9. 涉及代码行为时，阅读 [docs/testing/TESTING_STRATEGY.md](docs/testing/TESTING_STRATEGY.md)，并按测试矩阵和运行手册执行 TDD。
+10. 修改完成后更新 [docs/ai-usage/](docs/ai-usage/)，记录 AI 参与了什么、没有采纳什么、哪些决策由人类确认。
 
 ## 项目目标
 
