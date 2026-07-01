@@ -1,0 +1,75 @@
+# 技术决策
+
+本文档记录当前项目已确认的技术决策。后续如有变更，应同步更新本文件和相关文档。
+
+## 语言与依赖管理
+
+- Python 版本：3.12。
+- Python 管理工具：uv。
+- 项目 Python 版本文件：`.python-version`。
+- 依赖定义文件：`pyproject.toml`。
+- 依赖锁定文件：`uv.lock`。
+
+直接依赖和开发依赖在 `pyproject.toml` 中使用精确版本，完整依赖树由 `uv.lock` 锁定。
+
+## Runtime 技术栈
+
+- FastAPI：HTTP API 框架。
+- SQLAlchemy：数据库访问。
+- SQLite：MVP 本地持久化。
+- httpx：外部 HTTP(S) 投递。
+- uvicorn：本地 ASGI 服务运行。
+
+## 开发与质量工具
+
+MVP 必选：
+
+- pytest：测试框架。
+- pytest-cov：覆盖率观察。
+- ruff：lint 与 format check。
+- mypy：静态类型检查。
+- pre-commit：本地质量门。
+- import-linter：Clean Architecture 依赖方向检查。
+
+质量增强：
+
+- bandit：Python 安全静态扫描。
+- pip-audit：依赖漏洞检查。
+- deptry：依赖使用情况检查。
+
+## pre-commit 质量门
+
+pre-commit 默认通过 `uv run` 使用锁定环境执行。
+
+当前质量门至少包含：
+
+- `ruff check .`
+- `ruff format --check .`
+- `mypy src`
+- `lint-imports`
+- `pytest`
+
+AI 每次修改代码后必须运行：
+
+```sh
+uv run pre-commit run --all-files
+```
+
+## MVP 默认值
+
+- API：
+  - `POST /notifications`
+  - `GET /notifications/{task_id}`
+- 投递成功：HTTP 2xx。
+- 可重试失败：timeout、网络错误、HTTP 429、HTTP 5xx。
+- 不可重试失败：大多数 HTTP 4xx。
+- 最大尝试次数：5。
+- 单次外部请求超时：5 秒。
+- 退避间隔：1m、5m、15m、1h，并加入 jitter。
+- 任务状态：pending、delivering、retrying、succeeded、failed、dead_letter。
+- 持久化表：`notification_tasks`、`delivery_attempts`。
+- 内部鉴权：`X-Internal-Token`，从环境变量读取。
+- worker 扫描间隔：2 秒。
+- worker batch size：10。
+- Docker：MVP 第一版不强制。
+- CI：MVP 第一版不强制，后续可补 GitHub Actions。

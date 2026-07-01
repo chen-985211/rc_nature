@@ -77,5 +77,5 @@ AI 在实现代码时必须：
 - 在 plan 中写清先添加哪些失败测试。
 - 实现时先提交或展示失败测试，再写生产代码。
 - 将测试纳入 pre-commit，确保本地质量门不只检查格式和 lint，也会运行 pytest。
-- 每次代码修改完成后运行 `pre-commit run --all-files`。
+- 每次代码修改完成后运行 `uv run pre-commit run --all-files`。
 - 最终说明测试新增了什么、运行了什么、未运行什么、剩余风险是什么。

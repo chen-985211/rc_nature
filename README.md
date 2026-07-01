@@ -8,12 +8,13 @@ AI Coding 作业：API 通知系统设计与实现。
 
 ## 当前状态
 
-项目已完成需求整理和文档初始化，代码实现尚未开始。
+项目已完成需求整理、文档初始化和 Python 项目骨架搭建。业务功能尚未实现。
 
 ## 文档导航
 
 - [作业要求整理](docs/assignment-requirements.md)：从 PDF 作业说明中提取的完整要求。
 - [AI 开发流程规范](docs/development-process.md)：规定需求、spec、确认、plan、代码实现的协作顺序。
+- [技术决策](docs/technical-decisions.md)：记录技术栈、依赖管理、质量工具和 MVP 默认值。
 - [架构文档](docs/architecture.md)：DDD 与 Clean Architecture 混合架构、分层职责和目录结构。
 - [MVP 计划](docs/mvp-plan.md)：第一版系统边界、可靠性策略和演进方向。
 - [演进方案](docs/evolution-plan.md)：从 MVP 到队列化、多 worker、供应商治理和高可用的路线图。
@@ -29,10 +30,54 @@ AI Coding 作业：API 通知系统设计与实现。
 2. 最小可行代码实现，也就是 MVP。
 3. AI 使用说明：说明 AI 在哪些地方提供帮助、哪些建议没有采纳、哪些关键决策由开发者自己做出以及原因。
 
+## 技术栈
+
+- Python 3.12
+- uv
+- FastAPI
+- SQLAlchemy
+- SQLite
+- httpx
+- pytest
+- ruff
+- mypy
+- pre-commit
+- import-linter
+- bandit
+- pip-audit
+- deptry
+
+依赖版本通过 `pyproject.toml` 中的精确版本和 `uv.lock` 锁定。
+
+## 本地开发
+
+安装依赖：
+
+```sh
+uv sync --group dev
+```
+
+运行测试：
+
+```sh
+uv run pytest
+```
+
+运行最终质量门：
+
+```sh
+uv run pre-commit run --all-files
+```
+
+安装 Git hook：
+
+```sh
+uv run pre-commit install
+```
+
 ## 下一步建议
 
-1. 确认技术栈。
-2. 实现接收通知请求的 HTTP API。
+1. 为 `POST /notifications` 编写 spec。
+2. 按 TDD 实现接收通知请求的 HTTP API。
 3. 增加持久化、异步投递、重试和失败归档。
-4. 补充测试与运行说明。
-5. 持续更新 `docs/ai-usage.md`。
+4. 持续更新 `docs/ai-usage.md`。

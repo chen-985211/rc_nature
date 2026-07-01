@@ -11,7 +11,7 @@
 - 相关已有测试通过。
 - bug fix 必须包含回归测试，除非明确说明无法测试。
 - API、持久化、worker、重试、幂等相关变更必须包含边界级测试。
-- pre-commit 必须包含测试步骤；每次代码修改后必须运行 `pre-commit run --all-files`。
+- pre-commit 必须包含测试步骤；每次代码修改后必须运行 `uv run pre-commit run --all-files`。
 - 最终说明必须包含测试新增、测试运行、未运行测试和剩余风险。
 
 ## 分级要求
@@ -74,5 +74,5 @@
 - TDD 流程已执行。
 - 测试已添加或明确说明无法添加。
 - 相关测试命令已运行。
-- `pre-commit run --all-files` 已运行，或明确说明无法运行的原因。
+- `uv run pre-commit run --all-files` 已运行，或明确说明无法运行的原因。
 - 文档已同步更新。

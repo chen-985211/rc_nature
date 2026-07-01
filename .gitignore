@@ -2,6 +2,7 @@
 tmp/
 
 # Environment
+.venv/
 .env
 .env.*
 !.env.example
@@ -13,6 +14,11 @@ build/
 coverage/
 __pycache__/
 *.pyc
+.coverage
+.import_linter_cache/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
 
 # Logs
 *.log

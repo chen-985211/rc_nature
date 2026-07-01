@@ -7,11 +7,12 @@
 1. 先读 [README.md](README.md)，了解项目目标和当前状态。
 2. 再读 [docs/assignment-requirements.md](docs/assignment-requirements.md)，确认作业原始要求。
 3. 再读 [docs/development-process.md](docs/development-process.md)，严格遵守“需求 -> spec -> 确认 -> plan -> 代码”的开发流程。
-4. 再读 [docs/architecture.md](docs/architecture.md)，遵循 DDD 与 Clean Architecture 的分层和依赖方向。
-5. 然后读 [docs/mvp-plan.md](docs/mvp-plan.md)，理解当前建议的 MVP 边界和取舍。
-6. 如涉及架构扩展，再读 [docs/evolution-plan.md](docs/evolution-plan.md)，遵循分阶段演进路线。
-7. 涉及代码行为时，阅读 [docs/testing/TESTING_STRATEGY.md](docs/testing/TESTING_STRATEGY.md)，并按测试矩阵和运行手册执行 TDD。
-8. 修改完成后更新 [docs/ai-usage.md](docs/ai-usage.md)，记录 AI 参与了什么、没有采纳什么、哪些决策由人类确认。
+4. 再读 [docs/technical-decisions.md](docs/technical-decisions.md)，确认技术栈、依赖管理和 MVP 默认值。
+5. 再读 [docs/architecture.md](docs/architecture.md)，遵循 DDD 与 Clean Architecture 的分层和依赖方向。
+6. 然后读 [docs/mvp-plan.md](docs/mvp-plan.md)，理解当前建议的 MVP 边界和取舍。
+7. 如涉及架构扩展，再读 [docs/evolution-plan.md](docs/evolution-plan.md)，遵循分阶段演进路线。
+8. 涉及代码行为时，阅读 [docs/testing/TESTING_STRATEGY.md](docs/testing/TESTING_STRATEGY.md)，并按测试矩阵和运行手册执行 TDD。
+9. 修改完成后更新 [docs/ai-usage.md](docs/ai-usage.md)，记录 AI 参与了什么、没有采纳什么、哪些决策由人类确认。
 
 ## 项目目标
 
@@ -23,7 +24,7 @@
 
 - 开发过程必须遵循 [docs/development-process.md](docs/development-process.md)：开发者提出需求后，AI 先给 spec；spec 经开发者确认后，AI 再给 plan；最后根据 plan 实现代码。
 - 代码开发必须严格遵守 TDD：先写失败测试，确认失败符合预期，再写最小实现让测试通过，最后在测试保护下重构。
-- 每次 AI 修改代码后，必须运行 `pre-commit run --all-files` 作为最终验证；如果项目尚未配置 pre-commit，必须在本次代码任务中补齐配置或说明无法运行的原因。
+- 每次 AI 修改代码后，必须运行 `uv run pre-commit run --all-files` 作为最终验证；如果无法运行，必须说明原因。
 - 优先完成最小可行实现，不堆叠复杂平台能力。
 - 所有重要设计都要能解释取舍原因。
 - 明确系统边界：哪些问题解决，哪些问题暂不解决。
@@ -46,7 +47,7 @@
 - 按 [docs/testing/TESTING_LAYOUT.md](docs/testing/TESTING_LAYOUT.md) 放置测试文件。
 - 满足 [docs/testing/TESTING_REQUIREMENTS.md](docs/testing/TESTING_REQUIREMENTS.md) 的最低要求。
 - 按 [docs/testing/TESTING_RUNBOOK.md](docs/testing/TESTING_RUNBOOK.md) 运行相关测试。
-- pre-commit 必须纳入测试，至少执行 `ruff`、`mypy` 和 `pytest`；MVP 阶段默认通过 `pre-commit run --all-files` 运行全部本地质量检查。
+- pre-commit 必须纳入测试，至少执行 `ruff`、`mypy` 和 `pytest`；MVP 阶段默认通过 `uv run pre-commit run --all-files` 运行全部本地质量检查。
 - bug fix 必须先写回归测试，除非明确说明无法测试。
 - 最终说明必须报告测试新增、测试运行、未运行测试和剩余风险。
 

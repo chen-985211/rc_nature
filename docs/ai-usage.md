@@ -11,7 +11,9 @@
 - 根据开发者要求补充了 DDD 与 Clean Architecture 混合架构文档，明确领域层、应用层、接口层和基础设施层的职责与依赖方向。
 - 根据开发者要求补充了 AI 开发流程规范，要求后续开发按“需求 -> spec -> 确认 -> plan -> 代码”的顺序执行。
 - 根据开发者要求补充了严格 TDD 规范，要求所有行为代码先写失败测试，再写最小实现，并在测试保护下重构。
-- 根据开发者要求补充了 pre-commit 质量门：测试必须纳入 pre-commit，AI 每次改完代码必须运行 `pre-commit run --all-files` 验证。
+- 根据开发者要求补充了 pre-commit 质量门：测试必须纳入 pre-commit，AI 每次改完代码必须运行 `uv run pre-commit run --all-files` 验证。
+- 按照 TDD 初始化了 Python 项目骨架：先写 import smoke test，确认失败，再创建 `notification_service` 包结构让测试通过。
+- 根据开发者补充要求改用 uv 管理 Python 和依赖，并通过 `uv.lock` 锁定完整依赖树。
 
 ## AI 给出但未直接采纳的建议
 
@@ -29,10 +31,10 @@
 - 后续代码开发必须先由开发者提出需求，AI 不能跳过 spec 和 plan 确认流程直接编码。
 - 后续开发必须严格遵守 TDD，不能先写生产代码再补测试。
 - pre-commit 作为最终本地质量门，必须包含 ruff、mypy 和 pytest。
+- Python 项目使用 uv 管理，不能再使用裸 `pip install -e ".[dev]"` 作为默认开发流程。
 
 后续需要补充：
 
-- 最终选择的技术栈及原因。
 - 是否使用消息队列、数据库或调度框架，以及替代方案。
 - 具体重试策略和失败归档策略。
 - 哪些 AI 建议经过人工修正或重写。

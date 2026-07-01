@@ -1,30 +1,35 @@
 # 测试运行手册
 
-当前项目尚未创建 Python 包配置和依赖文件。以下命令是第一版 FastAPI + pytest 技术栈的预期运行方式，正式初始化 `pyproject.toml` 后需要同步更新。
+本项目使用 uv 管理 Python、虚拟环境和依赖。依赖版本通过 `pyproject.toml` 中的精确版本和 `uv.lock` 锁定。
 
 ## 命令清单
 
-| 目的 | 预期命令 | 当前状态 |
+| 目的 | 命令 | 说明 |
 | --- | --- | --- |
-| 安装依赖 | `python -m pip install -e ".[dev]"` | 待创建 `pyproject.toml` |
-| 安装 pre-commit hooks | `pre-commit install` | 待添加 pre-commit 和 `.pre-commit-config.yaml` |
-| 运行 pre-commit 全量检查 | `pre-commit run --all-files` | 待添加 pre-commit 和 `.pre-commit-config.yaml` |
-| 运行全部测试 | `python -m pytest` | 待添加 pytest |
-| 运行 unit tests | `python -m pytest tests/unit` | 待添加 pytest |
-| 运行 integration tests | `python -m pytest tests/integration` | 待添加 pytest |
-| 运行 contract tests | `python -m pytest tests/contract` | 待添加 pytest |
-| 覆盖率 | `python -m pytest --cov=notification_service` | 待添加 pytest-cov |
-| lint | `python -m ruff check .` | 待添加 ruff |
-| format check | `python -m ruff format --check .` | 待添加 ruff |
-| type check | `python -m mypy src` | 待添加 mypy |
+| 安装依赖 | `uv sync --group dev` | 创建 `.venv` 并同步锁定依赖 |
+| 安装 pre-commit hooks | `uv run pre-commit install` | 安装本地 Git hook |
+| 运行 pre-commit 全量检查 | `uv run pre-commit run --all-files` | 最终本地质量门 |
+| 运行全部测试 | `uv run pytest` | 默认测试入口 |
+| 运行 unit tests | `uv run pytest tests/unit` | 快速 TDD 循环 |
+| 运行 integration tests | `uv run pytest tests/integration` | 真实边界测试 |
+| 运行 contract tests | `uv run pytest tests/contract` | API 约定测试 |
+| 覆盖率 | `uv run pytest --cov=notification_service` | 覆盖率观察 |
+| lint | `uv run ruff check .` | lint |
+| format check | `uv run ruff format --check .` | 格式检查 |
+| type check | `uv run mypy src` | 静态类型检查 |
+| import boundary check | `uv run lint-imports` | Clean Architecture 依赖方向检查 |
+| security scan | `uv run bandit -c pyproject.toml -r src` | Python 安全静态扫描 |
+| dependency audit | `uv run pip-audit` | 依赖漏洞检查 |
+| dependency usage check | `uv run deptry .` | 未使用依赖和缺失依赖检查 |
 
 ## Pre-commit 质量门
 
-pre-commit 是本项目代码修改后的统一验证入口。后续创建 `.pre-commit-config.yaml` 时，必须至少包含：
+pre-commit 是本项目代码修改后的统一验证入口。`.pre-commit-config.yaml` 至少包含：
 
 - `ruff check .`
 - `ruff format --check .`
 - `mypy src`
+- `lint-imports`
 - `pytest`
 
 MVP 阶段项目规模较小，pre-commit 默认运行全部 pytest 测试。后续如果测试套件变慢，可以把 pre-commit 中的测试调整为 unit tests，同时让 CI 运行完整测试，但必须在本文档中说明分层原因。
@@ -32,41 +37,37 @@ MVP 阶段项目规模较小，pre-commit 默认运行全部 pytest 测试。后
 AI 每次修改代码后必须运行：
 
 ```sh
-pre-commit run --all-files
+uv run pre-commit run --all-files
 ```
-
-如果 pre-commit 尚未配置，第一次代码实现任务必须同时创建配置文件，或在最终说明中解释为什么本次无法配置。
 
 ## TDD 本地循环
 
 开发新行为时：
 
 ```sh
-python -m pytest tests/unit/path/to/test_file.py
+uv run pytest tests/unit/path/to/test_file.py
 ```
 
 确认失败原因正确后，实现最小代码，再运行：
 
 ```sh
-python -m pytest tests/unit/path/to/test_file.py
+uv run pytest tests/unit/path/to/test_file.py
 ```
 
 功能完成前运行相关层级：
 
 ```sh
-python -m pytest tests/unit tests/integration
+uv run pytest tests/unit tests/integration
 ```
 
 然后运行最终质量门：
 
 ```sh
-pre-commit run --all-files
+uv run pre-commit run --all-files
 ```
 
 ## 当前注意事项
 
-- 项目还没有依赖配置，因此上述命令暂时是目标命令。
-- 第一次实现代码时，必须同时创建依赖配置、pre-commit 配置，并更新本文件。
 - 不允许测试访问真实第三方供应商 API。
 - 外部 HTTP 行为使用 fake、mock transport 或本地测试服务。
 
