@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
@@ -28,3 +29,12 @@ class SubmitNotificationRequest(BaseModel):
 class SubmitNotificationResponse(BaseModel):
     task_id: str
     status: str
+
+
+class NotificationStatusResponse(BaseModel):
+    task_id: str
+    status: str
+    attempt_count: int
+    max_attempts: int
+    last_error: str | None
+    next_attempt_at: datetime | None

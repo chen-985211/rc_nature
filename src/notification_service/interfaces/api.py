@@ -5,10 +5,14 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 
 from notification_service.application.dto import SubmitNotificationCommand
 from notification_service.application.ports import IdGenerator, NotificationTaskRepository
-from notification_service.application.use_cases import SubmitNotificationUseCase
+from notification_service.application.use_cases import (
+    GetNotificationStatusUseCase,
+    SubmitNotificationUseCase,
+)
 from notification_service.infrastructure.id_generator import SequentialIdGenerator
 from notification_service.infrastructure.repositories import InMemoryNotificationTaskRepository
 from notification_service.interfaces.schemas import (
+    NotificationStatusResponse,
     SubmitNotificationRequest,
     SubmitNotificationResponse,
 )
@@ -56,5 +60,29 @@ def create_app(
             )
         )
         return SubmitNotificationResponse(task_id=result.task_id, status=result.status.value)
+
+    @app.get(
+        "/notifications/{task_id}",
+        response_model=NotificationStatusResponse,
+        status_code=status.HTTP_200_OK,
+        dependencies=[Depends(require_internal_token)],
+    )
+    def get_notification_status(task_id: str) -> NotificationStatusResponse:
+        use_case = GetNotificationStatusUseCase(repository=task_repository)
+        result = use_case.execute(task_id)
+        if result is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Notification task not found",
+            )
+
+        return NotificationStatusResponse(
+            task_id=result.task_id,
+            status=result.status.value,
+            attempt_count=result.attempt_count,
+            max_attempts=result.max_attempts,
+            last_error=result.last_error,
+            next_attempt_at=result.next_attempt_at,
+        )
 
     return app

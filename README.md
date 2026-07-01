@@ -8,7 +8,7 @@ AI Coding 作业：API 通知系统设计与实现。
 
 ## 当前状态
 
-项目已完成需求整理、文档初始化、Python 项目骨架搭建，以及 `POST /notifications` 提交通知任务 API 的第一版垂直切片。
+项目已完成需求整理、文档初始化、Python 项目骨架搭建、`POST /notifications` 提交通知任务 API，以及 `GET /notifications/{task_id}` 任务状态查询 API。
 
 当前 API 使用 in-memory repository，尚未接入 SQLite 持久化、worker、外部 HTTP 投递和重试。
 
@@ -113,9 +113,29 @@ curl -X POST http://127.0.0.1:8000/notifications \
 }
 ```
 
+查询任务状态：
+
+```sh
+curl http://127.0.0.1:8000/notifications/task_1 \
+  -H 'X-Internal-Token: dev-token'
+```
+
+成功响应：
+
+```json
+{
+  "task_id": "task_1",
+  "status": "pending",
+  "attempt_count": 0,
+  "max_attempts": 5,
+  "last_error": null,
+  "next_attempt_at": null
+}
+```
+
 ## 下一步建议
 
-1. 为 `GET /notifications/{task_id}` 编写 spec。
-2. 按 TDD 实现任务状态查询 API。
-3. 增加 SQLite 持久化、异步投递、重试和失败归档。
+1. 为 SQLite 持久化编写 spec。
+2. 按 TDD 实现 `notification_tasks` 和 `delivery_attempts`。
+3. 增加异步投递、重试和失败归档。
 4. 持续更新 `docs/ai-usage/`。

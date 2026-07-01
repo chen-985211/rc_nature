@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 type JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
@@ -29,6 +30,8 @@ class NotificationTask:
     attempt_count: int
     max_attempts: int
     idempotency_key: str | None
+    last_error: str | None = None
+    next_attempt_at: datetime | None = None
 
     @classmethod
     def create(

@@ -44,6 +44,7 @@
 - `POST /notifications` 第一版只创建任务，不执行外部 HTTP 投递。
 - Phase 1 不宣称已满足可靠持久化，可靠性闭环需要后续 SQLite、worker 和重试阶段补齐。
 - 测试组织采用 DDD 口径，例如 `tests/unit/notification/` 和 `tests/integration/notification/`。
+- `GET /notifications/{task_id}` 第一版只查询 in-memory 任务状态，`last_error` 和 `next_attempt_at` 先保留为可空字段。
 
 ## 后续需要继续记录的内容
 

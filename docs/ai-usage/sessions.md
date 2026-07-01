@@ -141,3 +141,29 @@ AI 按 TDD 执行：
 
 - `tests/unit/notification/`
 - `tests/integration/notification/`
+
+## 2026-07-01：Phase 2 任务状态查询 API
+
+开发者确认继续开发任务状态查询 API。AI 先给出 `GET /notifications/{task_id}` 的 spec，再给出 plan，开发者确认后开始实现。
+
+AI 按 TDD 执行：
+
+1. 编写 `notification` 业务域下的 unit 和 integration 失败测试。
+2. 运行测试，确认失败原因是 `GetNotificationStatusUseCase` 尚不存在。
+3. 扩展 `NotificationTask`，增加 `last_error` 和 `next_attempt_at`。
+4. 增加 `GetNotificationStatusResult` 和 `GetNotificationStatusUseCase`。
+5. 增加 `GET /notifications/{task_id}`。
+6. 重新运行测试，确认功能测试通过。
+
+本阶段实现内容：
+
+- 根据 task id 查询任务状态。
+- 查询不存在任务返回 `404 Not Found`。
+- 查询接口复用 `X-Internal-Token` 鉴权。
+- 查询响应包含 `attempt_count`、`max_attempts`、`last_error`、`next_attempt_at`。
+
+本阶段保留的限制：
+
+- 仍使用 in-memory repository。
+- `last_error` 和 `next_attempt_at` 暂时为 `null`。
+- 尚未实现 SQLite 持久化、worker、外部 HTTP 投递和重试。

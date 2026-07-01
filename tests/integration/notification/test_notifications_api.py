@@ -81,6 +81,54 @@ def test_should_reject_invalid_max_attempts(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+def test_should_reject_missing_internal_token_when_querying_status(client: TestClient) -> None:
+    response = client.get("/notifications/task_1")
+
+    assert response.status_code == 401
+
+
+def test_should_reject_invalid_internal_token_when_querying_status(client: TestClient) -> None:
+    response = client.get(
+        "/notifications/task_1",
+        headers={"X-Internal-Token": "wrong-token"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_should_get_notification_status(client: TestClient) -> None:
+    submit_response = client.post(
+        "/notifications",
+        headers={"X-Internal-Token": "secret-token"},
+        json=valid_payload(),
+    )
+    task_id = submit_response.json()["task_id"]
+
+    response = client.get(
+        f"/notifications/{task_id}",
+        headers={"X-Internal-Token": "secret-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "task_id": "task_1",
+        "status": "pending",
+        "attempt_count": 0,
+        "max_attempts": 5,
+        "last_error": None,
+        "next_attempt_at": None,
+    }
+
+
+def test_should_return_404_for_missing_notification(client: TestClient) -> None:
+    response = client.get(
+        "/notifications/missing_task",
+        headers={"X-Internal-Token": "secret-token"},
+    )
+
+    assert response.status_code == 404
+
+
 def valid_payload() -> dict[str, object]:
     return {
         "url": "https://vendor.example.com/callback",

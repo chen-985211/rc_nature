@@ -1,4 +1,5 @@
 from notification_service.application.dto import (
+    GetNotificationStatusResult,
     SubmitNotificationCommand,
     SubmitNotificationResult,
 )
@@ -38,3 +39,22 @@ class SubmitNotificationUseCase:
         )
         self._repository.save(task)
         return SubmitNotificationResult(task_id=task.id, status=task.status)
+
+
+class GetNotificationStatusUseCase:
+    def __init__(self, *, repository: NotificationTaskRepository) -> None:
+        self._repository = repository
+
+    def execute(self, task_id: str) -> GetNotificationStatusResult | None:
+        task = self._repository.get(task_id)
+        if task is None:
+            return None
+
+        return GetNotificationStatusResult(
+            task_id=task.id,
+            status=task.status,
+            attempt_count=task.attempt_count,
+            max_attempts=task.max_attempts,
+            last_error=task.last_error,
+            next_attempt_at=task.next_attempt_at,
+        )

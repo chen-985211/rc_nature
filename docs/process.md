@@ -6,7 +6,7 @@
 
 - 仓库名：`rc_nature`。
 - 当前分支：`main`。
-- 当前阶段：已完成 `POST /notifications` 提交通知任务 API 的第一版垂直切片。
+- 当前阶段：已完成提交通知任务 API 和任务状态查询 API。
 - 当前限制：任务暂存在 in-memory repository 中，尚未接入 SQLite 持久化、worker、外部 HTTP 投递和重试。
 - 开发流程：需求 -> spec -> 开发者确认 -> plan -> TDD 实现。
 - 质量门：每次代码修改后必须运行 `uv run pre-commit run --all-files`。
@@ -135,12 +135,33 @@
 - [FastAPI adapter](../src/notification_service/interfaces/api.py)
 - [API schemas](../src/notification_service/interfaces/schemas.py)
 
+### 9. Phase 2：任务状态查询 API
+
+已完成 `GET /notifications/{task_id}`：
+
+- 支持 `X-Internal-Token` 内部鉴权。
+- 查询存在任务时返回 `task_id`、`status`、`attempt_count`、`max_attempts`、`last_error`、`next_attempt_at`。
+- 查询不存在任务时返回 `404 Not Found`。
+- 查询操作不改变任务状态。
+- 当前 `last_error` 和 `next_attempt_at` 为 `null`，后续投递和重试阶段写入真实值。
+- 按 DDD 业务域补充 `notification` 下的 unit 和 integration 测试。
+
+对应文件：
+
+- [application DTOs](../src/notification_service/application/dto.py)
+- [application use cases](../src/notification_service/application/use_cases.py)
+- [FastAPI adapter](../src/notification_service/interfaces/api.py)
+- [API schemas](../src/notification_service/interfaces/schemas.py)
+- [notification unit tests](../tests/unit/notification/)
+- [notification integration tests](../tests/integration/notification/)
+
 ## 已完成提交
 
 - `16203cc docs: initialize project guidelines`
 - `443b797 chore: scaffold python project`
 - `e2aca43 docs: organize ai usage notes`
 - `0e3317d docs: add project progress tracker`
+- `a26cb96 feat: add notification submission api`
 
 ## 下一阶段目标
 
@@ -167,6 +188,12 @@
 
 - 实现 `GET /notifications/{task_id}`。
 - 返回任务状态、尝试次数、最近错误、下次重试时间。
+
+状态：
+
+- 已完成。
+- 当前使用 in-memory repository。
+- `last_error` 和 `next_attempt_at` 目前为 `null`。
 
 ### Phase 3：持久化实现
 
